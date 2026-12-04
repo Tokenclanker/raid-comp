@@ -4,7 +4,7 @@
 // in this page until you copy it out. Recommends a 40 or 20 person raid with your tank / healer counts, picking
 // damage dealers so as few people as possible want the same gear and tier set.
 
-import { RAIDS, BY_ROLE, PRICES_URL } from "./raids.js";
+import { RAIDS, BY_ROLE } from "./raids.js";
 
 const RELAY = "https://wow-forever-relay.justin-kelley.workers.dev";
 const PARALLEL = 6;
@@ -90,7 +90,6 @@ const state = {
   members: [],         // { slug, name, level, classId, spec, trees, role, autoRole, coming }
   belowLevel: 0,
   size: 40, minLevel: 60, raid: "",
-  prices: null,        // market tools site's auction house data (loaded once)
   targets: { ...DEFAULT_TARGETS[40] },
   groups: [],          // arrays of slugs
   bench: [],
@@ -121,7 +120,6 @@ async function loadGuild(name) {
   state.belowLevel = all.length - eligible.length;
   state.members = eligible.map(m => ({ ...m, spec: null, trees: [], coming: true }));
   syncHash();
-  loadPrices();
 
   // Specs: a few lookups at a time.
   let done = 0;
@@ -294,42 +292,22 @@ function render() {
 }
 
 // ---- Raid prep (resistances and consumables) -----------------------------------------------------------------
-const gold = c => {
-  if (c == null) return `<span class="muted">not listed</span>`;
-  const g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, cu = Math.round(c % 100);
-  return g ? (s ? `${g}g ${s}s` : `${g}g`) : s ? (cu ? `${s}s ${cu}c` : `${s}s`) : `${cu}c`;
-};
-function price(id) {
-  const f = (state.faction || "horde").toLowerCase();
-  const l = state.prices?.factions?.[f]?.items?.[id];
-  return l?.length ? l[0][0] : null;
-}
-async function loadPrices() {
-  if (state.prices) return;
-  try { state.prices = await (await fetch(PRICES_URL)).json(); render(); } catch { /* prices are optional */ }
-}
-
 function renderPrep(inRaid) {
   const r = RAIDS[state.raid] || RAIDS[""];
   const box = $("#prep");
   const count = role => inRaid.filter(m => m.role === role).length;
-  const fac = state.faction || "Horde";
-  const list = (items, n) => items.map(([id, name, note]) => {
-    const p = price(id);
-    return `<li><a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name)}</a>
-      <small class="muted">${esc(note)}</small><span class="price">${gold(p)}${p != null && n > 1 ? ` <small class="muted">· ${gold(p * n)} for ${n}</small>` : ""}</span></li>`;
-  }).join("");
+  const list = items => items.map(([id, name, note]) =>
+    `<li><a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name)}</a> <small class="muted">${esc(note)}</small></li>`).join("");
   const head = state.raid ? esc(r.name) : "Any raid";
   let html = `<h2>Prepare for ${head}</h2>`;
   if (r.notes) html += `<p class="muted">${esc(r.notes)}</p>`;
   if (r.unknown) html += `<p class="note">${esc(r.unknown)}</p>`;
   if (r.resist?.length) html += `<h3 class="sub">Resistance</h3><ul class="resist">${r.resist.map(x =>
     `<li><b>${esc(x.type)} resistance</b>: ${esc(x.who)}. <span class="muted">${esc(x.why)}</span></li>`).join("")}</ul>`;
-  if (r.extra?.all) html += `<h3 class="sub">Everyone (${inRaid.length})</h3><ul class="cons">${list(r.extra.all, inRaid.length)}</ul>`;
+  if (r.extra?.all) html += `<h3 class="sub">Everyone (${inRaid.length})</h3><ul class="cons">${list(r.extra.all)}</ul>`;
   const roles = [["tank", "Tanks"], ["healer", "Healers"], ["melee", "Melee"], ["ranged", "Ranged (hunters)"], ["caster", "Casters"]];
   html += `<div class="cons-grid">${roles.filter(([k]) => count(k)).map(([k, label]) =>
-    `<div><h3 class="sub">${label} (${count(k)})</h3><ul class="cons">${list(BY_ROLE[k], count(k))}</ul></div>`).join("")}</div>`;
-  html += `<p class="muted small">Prices: cheapest listing on the ${esc(fac)} auction house${state.prices ? `, updated ${new Date(state.prices.updated).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : " (loading…)"}, from <a href="https://tokenclanker.github.io/wow-forever-favor/craft.html" target="_blank" rel="noopener">WoW Forever Market Tools</a>. "for N" is one each for everyone in that role.</p>`;
+    `<div><h3 class="sub">${label} (${count(k)})</h3><ul class="cons">${list(BY_ROLE[k])}</ul></div>`).join("")}</div>`;
   box.innerHTML = html;
 }
 

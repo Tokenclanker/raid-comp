@@ -126,9 +126,8 @@ td select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
 .resist li { margin: 4px 0; }
 .cons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
 .cons { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.cons li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.cons li small { grid-column: 1; font-size: 12px; }
-.cons li .price { grid-column: 2; grid-row: 1 / 3; text-align: right; font-weight: 600; white-space: nowrap; }
+.cons li { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.cons li small { display: block; font-size: 12px; }
 .cons a { color: var(--text); font-weight: 600; text-decoration: none; }
 .cons a:hover { color: var(--accent); }
 .small { font-size: 13px; margin-top: 14px; }

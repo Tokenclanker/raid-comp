@@ -1,9 +1,7 @@
 // Raid prep: which raid, what resistance it calls for, and the consumables to bring per role.
 // Only items that exist in WoW Forever (Forever renamed or replaced some Classic ones: there is no craftable
-// Major Healing Potion, but there is a Major Discolored Healing Potion: a big instant heal you partly lose again). Prices come live from the market tools
-// site's auction house data (Tokenclanker/wow-forever-favor, data/prices.json), for the guild's faction.
-
-export const PRICES_URL = "https://tokenclanker.github.io/wow-forever-favor/data/prices.json";
+// Major Healing Potion, but there is a Major Discolored Healing Potion: a big instant heal you partly lose again).
+// No prices: the page is meant for any guild, on any ruleset.
 
 // [item id, name, note]
 const C = {
