@@ -132,3 +132,9 @@ td select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
 .cons a:hover { color: var(--accent); }
 .small { font-size: 13px; margin-top: 14px; }
 @media (max-width: 520px) { .controls select.wide { width: 100%; } .controls label:first-child { width: 100%; } }
+
+/* Group headers: shape and gear clashes */
+.gnote { margin: 0 0 2px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.okc { color: var(--good); font-weight: 600; }
+.warnc { color: var(--bad); }
+.group.good { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 45%, transparent); }

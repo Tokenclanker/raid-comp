@@ -19,7 +19,7 @@
 <main class="wrap" id="main">
   <section class="intro">
     <h1>Raid comp organizer</h1>
-    <p class="lead">Type your guild's name. The roster and everyone's talents come from the Armory, and you get a raid with the tanks and healers you ask for. The damage spots go to the mix where the fewest people want the same gear and tier set.</p>
+    <p class="lead">Type your guild's name. The roster and everyone's talents come from the Armory, and you get a raid with the tanks and healers you ask for. Each group of 5 is built as 1 tank, 1 healer and 3 damage, with as few people as possible wanting the same drops.</p>
     <form id="form" class="search">
       <input id="guild" type="search" placeholder="Guild name, e.g. Out of Network Healers" autocomplete="off" required aria-label="Guild name">
       <button type="submit">Build the raid</button>
@@ -90,9 +90,9 @@
     <summary>How the raid is picked</summary>
     <ul>
       <li><b>Roles</b> come from each member's talent tree with the most points on the Armory: Protection warriors and paladins tank; Holy and Discipline priests, Holy paladins, Restoration shamans and druids heal; Shadow priests, Balance druids and Elemental shamans are casters; Feral druids count as melee. No talents read yet: the class's usual role. You can change any role in the roster.</li>
-      <li><b>Tanks and healers</b> are filled first with the counts you set, highest level first.</li>
+      <li><b>Tanks and healers</b> are filled first: by default one of each per group of 5, so every group can be the standard 1 tank, 1 healer, 3 damage. Change the counts if your raid needs more healers. Highest level first.</li>
       <li><b>Damage spots</b> are filled one at a time with whoever adds the least loot competition: the kind of gear they want (plate strength, leather agility, spell damage, …) counts double, and their class (tier set tokens) counts once.</li>
-      <li><b>Groups</b>: each group of 5 is scored, then players are swapped between groups until no swap helps. A group scores for party buffs that reach the people who use them (shaman totems for melee and for mana users, Battle Shout for melee, Trueshot Aura, Leader of the Pack, Moonkin aura, paladin auras) and loses points for having no healer, two tanks, or the same class twice (two rogues in one group means another group has none).</li>
+      <li><b>Groups</b>: each group of 5 aims for 1 tank, 1 healer and 3 damage, then for nobody in the group wanting the same drops (the same kind of gear, or the same class's tier set). Party buffs that reach the right people (totems, Battle Shout, Trueshot Aura, Leader of the Pack, Moonkin aura, paladin auras) only break ties. Players are swapped between groups until no swap helps; each group's header shows its shape and any gear its members would both roll on.</li>
       <li>Profiles can be a few hours behind the game, and hidden profiles get their class's usual role. Nothing is saved: copy the raid to Discord when you're happy with it.</li>
     </ul>
   </details>

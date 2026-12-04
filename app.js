@@ -32,6 +32,7 @@ const ROLES = {
   caster: { name: "Caster", icon: "✦" },
 };
 const DPS = new Set(["melee", "ranged", "caster"]);
+const ROLE_ORDER = { tank: 0, healer: 1, melee: 2, ranged: 3, caster: 4 };
 
 // Role from class + the talent tree with the most points (Armory "active spec"); no talents yet: the class's usual role.
 function defaultRole(classId, spec) {
@@ -57,6 +58,10 @@ const LOOT = {
   spell: "Spell damage (mages, warlocks, shadow priests, balance, elemental)",
   agiLeather: "Leather agility (rogues, feral druids)",
   agiMail: "Mail agility (hunters, enhancement shamans)",
+};
+const LOOT_SHORT = {
+  plate: "plate strength gear", healMail: "mail/plate healing gear", healCloth: "cloth/leather healing gear",
+  spell: "spell damage gear", agiLeather: "leather agility gear", agiMail: "mail agility gear",
 };
 function lootGroup(m) {
   const c = m.classId, r = m.role;
@@ -84,7 +89,9 @@ const UTILITY = [
 ];
 
 // ---- State ---------------------------------------------------------------------------------------------------------
-const DEFAULT_TARGETS = { 40: { tank: 4, healer: 11 }, 20: { tank: 2, healer: 5 }, 10: { tank: 2, healer: 3 } };
+// The standard group of 5: 1 tank, 1 healer, 3 damage. Targets default to one tank and one healer per group.
+const SIZES = [40, 20, 10];
+const DEFAULT_TARGETS = Object.fromEntries(SIZES.map(s => [s, { tank: s / 5, healer: s / 5 }]));
 const state = {
   guild: "", faction: "",
   members: [],         // { slug, name, level, classId, spec, trees, role, autoRole, coming }
@@ -215,26 +222,42 @@ function arrange(list, n) {
   return groups.map(g => g.map(m => m.slug));
 }
 
-// How well a group of 5 works together: party buffs reaching the people who use them, a healer in every group,
-// tanks and classes spread out (two rogues in one group means another group has none).
+// How well a group of 5 works as a team, in order of weight:
+//   1. the standard shape: 1 tank, 1 healer, 3 damage;
+//   2. nobody in the group wants the same drops: same kind of gear, or the same class (tier set);
+//   3. party buffs that reach the people who use them (a tiebreaker).
 function groupScore(g) {
   if (!g.length) return 0;
   const n = r => g.filter(m => m.role === r).length;
   const has = f => g.some(f);
-  const melee = n("melee") + n("tank"), phys = melee + n("ranged"), mana = n("caster") + n("healer");
   let s = 0;
-  if (has(m => m.classId === 7)) s += 2 * phys + 1.5 * mana;                        // totems: Windfury / Strength of Earth, Mana Spring
-  if (has(m => m.classId === 1)) s += 1.5 * melee;                                   // Battle Shout
-  if (has(m => m.classId === 3)) s += 1 * phys;                                      // Trueshot Aura
-  if (has(m => m.classId === 11 && m.role === "melee")) s += 1 * melee;              // Leader of the Pack
-  if (has(m => m.classId === 11 && m.role === "caster")) s += 1 * n("caster");       // Moonkin aura
-  if (has(m => m.classId === 2)) s += 0.5 * g.length;                                // paladin aura
-  if (!n("healer")) s -= 4;                                                          // nobody to heal the group
-  if (n("tank") > 1) s -= 4 * (n("tank") - 1);                                       // tanks spread out
-  const per = {};
-  for (const m of g) per[m.classId] = (per[m.classId] || 0) + 1;
-  for (const c of Object.values(per)) if (c > 1) s -= 3 * (c - 1);                  // same class twice
-  return s;
+  s -= 20 * Math.abs(n("tank") - 1) + 20 * Math.abs(n("healer") - 1);
+  const loot = {}, cls = {};
+  for (const m of g) { const k = lootGroup(m); loot[k] = (loot[k] || 0) + 1; cls[m.classId] = (cls[m.classId] || 0) + 1; }
+  for (const c of Object.values(loot)) if (c > 1) s -= 6 * (c - 1);
+  for (const c of Object.values(cls)) if (c > 1) s -= 4 * (c - 1);
+  const melee = n("melee") + n("tank"), phys = melee + n("ranged"), mana = n("caster") + n("healer");
+  let buff = 0;
+  if (has(m => m.classId === 7)) buff += 2 * phys + 1.5 * mana;                     // totems
+  if (has(m => m.classId === 1)) buff += 1.5 * melee;                                // Battle Shout
+  if (has(m => m.classId === 3)) buff += phys;                                       // Trueshot Aura
+  if (has(m => m.classId === 11 && m.role === "melee")) buff += melee;               // Leader of the Pack
+  if (has(m => m.classId === 11 && m.role === "caster")) buff += n("caster");        // Moonkin aura
+  if (has(m => m.classId === 2)) buff += 0.5 * g.length;                             // paladin aura
+  return s + 0.2 * buff;
+}
+
+// What a group header says: its shape, and any drops two of its members would both want.
+function groupNote(g) {
+  const n = r => g.filter(m => m.role === r).length, dps = g.length - n("tank") - n("healer");
+  const ok = n("tank") === 1 && n("healer") === 1 && dps === 3;
+  const loot = {}, cls = {};
+  for (const m of g) { (loot[lootGroup(m)] ||= []).push(m); (cls[m.classId] ||= []).push(m); }
+  const clash = [
+    ...Object.entries(cls).filter(([, l]) => l.length > 1).map(([c, l]) => `${l.length} ${CLASSES[c].name.toLowerCase()}s share a tier set`),
+    ...Object.entries(loot).filter(([k, l]) => l.length > 1 && new Set(l.map(m => m.classId)).size > 1).map(([k, l]) => `${l.length} want ${LOOT_SHORT[k]}`),
+  ];
+  return { shape: `${n("tank")} tank · ${n("healer")} healer · ${dps} damage`, ok, clash };
 }
 
 // Swap players between groups (or into an empty slot) while that raises the total score.
@@ -291,12 +314,16 @@ function render() {
     ${warn.length ? `<p class="warn">Not enough people: ${warn.join(", ")}. ${state.minLevel > 1 ? "Try a lower minimum level, or mark more people as coming." : ""}</p>` : ""}`;
 
   // Groups
-  $("#groups").innerHTML = state.groups.map((g, i) => `
-    <div class="group" data-group="${i}">
+  $("#groups").innerHTML = state.groups.map((g, i) => {
+    const note = groupNote(g.map(bySlug).filter(Boolean));
+    return `
+    <div class="group${note.ok && !note.clash.length ? " good" : ""}" data-group="${i}">
       <h3>Group ${i + 1}</h3>
-      ${g.map(chip).join("")}
+      <p class="gnote"><span class="${note.ok ? "okc" : "warnc"}">${note.ok ? "✓ " : ""}${note.shape}</span>${note.clash.map(c => `<span class="warnc">⚠ ${esc(c)}</span>`).join("")}</p>
+      ${[...g].sort((x, y) => ROLE_ORDER[bySlug(x)?.role] - ROLE_ORDER[bySlug(y)?.role]).map(chip).join("")}
       ${Array.from({ length: 5 - g.length }, () => `<button class="chip empty" data-group="${i}">empty slot</button>`).join("")}
-    </div>`).join("");
+    </div>`;
+  }).join("");
   $("#bench").innerHTML = state.bench.map(chip).join("") || `<span class="muted">Nobody on the bench.</span>`;
   $("#hint").textContent = state.picked
     ? `Moving ${bySlug(state.picked)?.name}: tap someone to swap, or an empty slot. Tap them again to cancel.`
@@ -399,7 +426,7 @@ function bind() {
     state.raid = $("#raid").value;
     const r = RAIDS[state.raid];
     if (r?.size) {
-      state.size = r.size; state.targets = { ...r.targets };
+      state.size = r.size; state.targets = { ...DEFAULT_TARGETS[r.size] };
       $("#size").value = state.size; $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
     }
     if (state.members.length) { recommend(); syncHash(); }
@@ -445,7 +472,7 @@ function init() {
   if (+h.get("lvl")) state.minLevel = Math.max(1, Math.min(60, +h.get("lvl")));
   state.targets = { ...DEFAULT_TARGETS[state.size] };
   $("#raid").innerHTML = Object.entries(RAIDS).map(([k, r]) => `<option value="${k}">${esc(r.name)}${r.size ? ` (${r.size})` : ""}</option>`).join("");
-  if (RAIDS[h.get("r")]?.size) { state.raid = h.get("r"); state.size = RAIDS[state.raid].size; state.targets = { ...RAIDS[state.raid].targets }; }
+  if (RAIDS[h.get("r")]?.size) { state.raid = h.get("r"); state.size = RAIDS[state.raid].size; state.targets = { ...DEFAULT_TARGETS[state.size] }; }
   $("#raid").value = state.raid;
   $("#size").value = state.size; $("#minLevel").value = state.minLevel;
   $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;

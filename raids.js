@@ -48,15 +48,15 @@ export const BY_ROLE = {
 export const RAIDS = {
   "": { name: "Any raid (choose a size)" },
   barrow: {
-    name: "Barrow Deeps", size: 10, targets: { tank: 2, healer: 3 },
+    name: "Barrow Deeps", size: 10,
     unknown: "Barrow Deeps is new in WoW Forever and opens on December 9, 2026. Blizzard hasn't described its boss mechanics or damage types yet, so there's no resistance advice. Bring the general consumables for your role.",
   },
   hyjal: {
-    name: "Hyjal Summit", size: 20, targets: { tank: 2, healer: 5 },
+    name: "Hyjal Summit", size: 20,
     unknown: "Hyjal Summit is new in WoW Forever and opens on December 9, 2026. Its boss mechanics and damage types haven't been revealed yet, so there's no resistance advice. Bring the general consumables for your role. Old Burning Crusade Hyjal guides don't apply: it's a different raid.",
   },
   ony: {
-    name: "Onyxia's Lair", size: 40, targets: { tank: 3, healer: 10 },
+    name: "Onyxia's Lair", size: 40,
     resist: [
       { type: "Fire", who: "Everyone, most of all the main tank", why: "Onyxia's fight is the same three phases as Classic, with lots of fire: Flame Breath on the tank, Fireballs on random players, and Deep Breath across the room in phase 2." },
     ],
