@@ -211,7 +211,52 @@ function arrange(list, n) {
   // Anyone not placed yet (small raids) goes into the first group with room.
   const placed = new Set(groups.flat());
   for (const m of list) if (!placed.has(m)) groups.find(g => g.length < 5)?.push(m);
+  optimize(groups);
   return groups.map(g => g.map(m => m.slug));
+}
+
+// How well a group of 5 works together: party buffs reaching the people who use them, a healer in every group,
+// tanks and classes spread out (two rogues in one group means another group has none).
+function groupScore(g) {
+  if (!g.length) return 0;
+  const n = r => g.filter(m => m.role === r).length;
+  const has = f => g.some(f);
+  const melee = n("melee") + n("tank"), phys = melee + n("ranged"), mana = n("caster") + n("healer");
+  let s = 0;
+  if (has(m => m.classId === 7)) s += 2 * phys + 1.5 * mana;                        // totems: Windfury / Strength of Earth, Mana Spring
+  if (has(m => m.classId === 1)) s += 1.5 * melee;                                   // Battle Shout
+  if (has(m => m.classId === 3)) s += 1 * phys;                                      // Trueshot Aura
+  if (has(m => m.classId === 11 && m.role === "melee")) s += 1 * melee;              // Leader of the Pack
+  if (has(m => m.classId === 11 && m.role === "caster")) s += 1 * n("caster");       // Moonkin aura
+  if (has(m => m.classId === 2)) s += 0.5 * g.length;                                // paladin aura
+  if (!n("healer")) s -= 4;                                                          // nobody to heal the group
+  if (n("tank") > 1) s -= 4 * (n("tank") - 1);                                       // tanks spread out
+  const per = {};
+  for (const m of g) per[m.classId] = (per[m.classId] || 0) + 1;
+  for (const c of Object.values(per)) if (c > 1) s -= 3 * (c - 1);                  // same class twice
+  return s;
+}
+
+// Swap players between groups (or into an empty slot) while that raises the total score.
+function optimize(groups) {
+  for (let pass = 0; pass < 300; pass++) {
+    let best = 0, move = null;
+    for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) {
+      const A = groups[a], B = groups[b], base = groupScore(A) + groupScore(B);
+      const ia = [...A.keys(), ...(A.length < 5 ? [-1] : [])], ib = [...B.keys(), ...(B.length < 5 ? [-1] : [])];
+      for (const i of ia) for (const j of ib) {
+        if (i < 0 && j < 0) continue;
+        const A2 = [...A], B2 = [...B];
+        if (i >= 0 && j >= 0) [A2[i], B2[j]] = [B[j], A[i]];
+        else if (i >= 0) { B2.push(A[i]); A2.splice(i, 1); }
+        else { A2.push(B[j]); B2.splice(j, 1); }
+        const gain = groupScore(A2) + groupScore(B2) - base;
+        if (gain > best + 1e-9) { best = gain; move = [a, b, A2, B2]; }
+      }
+    }
+    if (!move) break;
+    groups[move[0]] = move[2]; groups[move[1]] = move[3];
+  }
 }
 
 // ---- Rendering -----------------------------------------------------------------------------------------------------
