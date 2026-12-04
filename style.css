@@ -118,3 +118,18 @@ td select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
   .bar { grid-template-columns: minmax(0, 1fr) 70px 24px; font-size: 13px; }
   .controls select { width: 140px; }
 }
+
+/* Raid prep */
+.controls select.wide { width: 230px; }
+.note { background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.resist { margin: 0; padding-left: 1.2em; }
+.resist li { margin: 4px 0; }
+.cons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+.cons { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.cons li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.cons li small { grid-column: 1; font-size: 12px; }
+.cons li .price { grid-column: 2; grid-row: 1 / 3; text-align: right; font-weight: 600; white-space: nowrap; }
+.cons a { color: var(--text); font-weight: 600; text-decoration: none; }
+.cons a:hover { color: var(--accent); }
+.small { font-size: 13px; margin-top: 14px; }
+@media (max-width: 520px) { .controls select.wide { width: 100%; } .controls label:first-child { width: 100%; } }

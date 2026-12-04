@@ -4,6 +4,8 @@
 // in this page until you copy it out. Recommends a 40 or 20 person raid with your tank / healer counts, picking
 // damage dealers so as few people as possible want the same gear and tier set.
 
+import { RAIDS, BY_ROLE, PRICES_URL } from "./raids.js";
+
 const RELAY = "https://wow-forever-relay.justin-kelley.workers.dev";
 const PARALLEL = 6;
 
@@ -87,7 +89,8 @@ const state = {
   guild: "", faction: "",
   members: [],         // { slug, name, level, classId, spec, trees, role, autoRole, coming }
   belowLevel: 0,
-  size: 40, minLevel: 60,
+  size: 40, minLevel: 60, raid: "",
+  prices: null,        // market tools site's auction house data (loaded once)
   targets: { ...DEFAULT_TARGETS[40] },
   groups: [],          // arrays of slugs
   bench: [],
@@ -117,7 +120,8 @@ async function loadGuild(name) {
   const eligible = all.filter(m => (m.level || 0) >= state.minLevel);
   state.belowLevel = all.length - eligible.length;
   state.members = eligible.map(m => ({ ...m, spec: null, trees: [], coming: true }));
-  history.replaceState(null, "", `#g=${encodeURIComponent(state.guild)}&s=${state.size}&lvl=${state.minLevel}`);
+  syncHash();
+  loadPrices();
 
   // Specs: a few lookups at a time.
   let done = 0;
@@ -268,10 +272,12 @@ function render() {
   }).join("");
 
   // Utility
-  $("#utility").innerHTML = UTILITY.map(([name, has]) => {
+  $("#utility").innerHTML = [...UTILITY, ...(RAIDS[state.raid]?.utility || [])].map(([name, has]) => {
     const ok = inRaid.some(has);
     return `<li class="${ok ? "ok" : "miss"}">${ok ? "✓" : "✗"} ${name}</li>`;
   }).join("");
+
+  renderPrep(inRaid);
 
   // Roster
   const order = { tank: 0, healer: 1, melee: 2, ranged: 3, caster: 4 };
@@ -285,6 +291,46 @@ function render() {
       <td><select data-role="${esc(m.slug)}">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}"${m.role === k ? " selected" : ""}>${r.name}${k === m.autoRole ? " (from talents)" : ""}</option>`).join("")}</select></td>
       <td>${raidSet.has(m.slug) ? `<span class="in">In the raid</span>` : m.coming ? `<span class="muted">Bench</span>` : `<span class="muted">Not coming</span>`}</td>
     </tr>`).join("");
+}
+
+// ---- Raid prep (resistances and consumables) -----------------------------------------------------------------
+const gold = c => {
+  if (c == null) return `<span class="muted">not listed</span>`;
+  const g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, cu = Math.round(c % 100);
+  return g ? (s ? `${g}g ${s}s` : `${g}g`) : s ? (cu ? `${s}s ${cu}c` : `${s}s`) : `${cu}c`;
+};
+function price(id) {
+  const f = (state.faction || "horde").toLowerCase();
+  const l = state.prices?.factions?.[f]?.items?.[id];
+  return l?.length ? l[0][0] : null;
+}
+async function loadPrices() {
+  if (state.prices) return;
+  try { state.prices = await (await fetch(PRICES_URL)).json(); render(); } catch { /* prices are optional */ }
+}
+
+function renderPrep(inRaid) {
+  const r = RAIDS[state.raid] || RAIDS[""];
+  const box = $("#prep");
+  const count = role => inRaid.filter(m => m.role === role).length;
+  const fac = state.faction || "Horde";
+  const list = (items, n) => items.map(([id, name, note]) => {
+    const p = price(id);
+    return `<li><a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name)}</a>
+      <small class="muted">${esc(note)}</small><span class="price">${gold(p)}${p != null && n > 1 ? ` <small class="muted">· ${gold(p * n)} for ${n}</small>` : ""}</span></li>`;
+  }).join("");
+  const head = state.raid ? esc(r.name) : "Any raid";
+  let html = `<h2>Prepare for ${head}</h2>`;
+  if (r.notes) html += `<p class="muted">${esc(r.notes)}</p>`;
+  if (r.unknown) html += `<p class="note">${esc(r.unknown)}</p>`;
+  if (r.resist?.length) html += `<h3 class="sub">Resistance</h3><ul class="resist">${r.resist.map(x =>
+    `<li><b>${esc(x.type)} resistance</b>: ${esc(x.who)}. <span class="muted">${esc(x.why)}</span></li>`).join("")}</ul>`;
+  if (r.extra?.all) html += `<h3 class="sub">Everyone (${inRaid.length})</h3><ul class="cons">${list(r.extra.all, inRaid.length)}</ul>`;
+  const roles = [["tank", "Tanks"], ["healer", "Healers"], ["melee", "Melee"], ["ranged", "Ranged (hunters)"], ["caster", "Casters"]];
+  html += `<div class="cons-grid">${roles.filter(([k]) => count(k)).map(([k, label]) =>
+    `<div><h3 class="sub">${label} (${count(k)})</h3><ul class="cons">${list(BY_ROLE[k], count(k))}</ul></div>`).join("")}</div>`;
+  html += `<p class="muted small">Prices: cheapest listing on the ${esc(fac)} auction house${state.prices ? `, updated ${new Date(state.prices.updated).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : " (loading…)"}, from <a href="https://tokenclanker.github.io/wow-forever-favor/craft.html" target="_blank" rel="noopener">WoW Forever Market Tools</a>. "for N" is one each for everyone in that role.</p>`;
+  box.innerHTML = html;
 }
 
 // ---- Export --------------------------------------------------------------------------------------------------------
@@ -326,6 +372,15 @@ function onChipClick(e) {
 
 function bind() {
   $("#form").onsubmit = e => { e.preventDefault(); loadGuild($("#guild").value); };
+  $("#raid").onchange = () => {
+    state.raid = $("#raid").value;
+    const r = RAIDS[state.raid];
+    if (r?.size) {
+      state.size = r.size; state.targets = { ...r.targets };
+      $("#size").value = state.size; $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
+    }
+    if (state.members.length) { recommend(); syncHash(); }
+  };
   $("#size").onchange = () => {
     state.size = +$("#size").value;
     state.targets = { ...DEFAULT_TARGETS[state.size] };
@@ -357,7 +412,7 @@ function bind() {
 }
 
 function syncHash() {
-  if (state.guild) history.replaceState(null, "", `#g=${encodeURIComponent(state.guild)}&s=${state.size}&lvl=${state.minLevel}`);
+  if (state.guild) history.replaceState(null, "", `#g=${encodeURIComponent(state.guild)}&s=${state.size}&lvl=${state.minLevel}${state.raid ? `&r=${state.raid}` : ""}`);
 }
 
 function init() {
@@ -366,6 +421,9 @@ function init() {
   if (DEFAULT_TARGETS[h.get("s")]) state.size = +h.get("s");
   if (+h.get("lvl")) state.minLevel = Math.max(1, Math.min(60, +h.get("lvl")));
   state.targets = { ...DEFAULT_TARGETS[state.size] };
+  $("#raid").innerHTML = Object.entries(RAIDS).map(([k, r]) => `<option value="${k}">${esc(r.name)}${r.size ? ` (${r.size})` : ""}</option>`).join("");
+  if (RAIDS[h.get("r")]?.size) { state.raid = h.get("r"); state.size = RAIDS[state.raid].size; state.targets = { ...RAIDS[state.raid].targets }; }
+  $("#raid").value = state.raid;
   $("#size").value = state.size; $("#minLevel").value = state.minLevel;
   $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
   if (h.get("g")) { $("#guild").value = h.get("g"); loadGuild(h.get("g")); }

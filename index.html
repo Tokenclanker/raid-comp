@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raid Comp · WoW Forever</title>
-  <meta name="description" content="Type a WoW Forever guild name and get a 40, 20 or 10 person raid comp from the Armory: tanks, healers and damage, balanced so fewer people compete for the same loot.">
+  <meta name="description" content="Type a WoW Forever guild name and get a 40, 20 or 10 person raid comp from the Armory, with resistance and consumable prep for the raid: tanks, healers and damage, balanced so fewer people compete for the same loot.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b8862b'/%3E%3Cpath d='M9 8h14l-2 16-5 3-5-3z' fill='%23231a10'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -25,6 +25,9 @@
       <button type="submit">Build the raid</button>
     </form>
     <div class="controls">
+      <label>Raid
+        <select id="raid" class="wide"></select>
+      </label>
       <label>Raid size
         <select id="size"><option value="40">40 (8 groups)</option><option value="20">20 (4 groups)</option><option value="10">10 (2 groups)</option></select>
       </label>
@@ -54,6 +57,8 @@
       <div class="bench" id="bench"></div>
       <details id="exportBox" class="export"><summary>Text to paste</summary><textarea id="exportText" rows="10" readonly></textarea></details>
     </section>
+
+    <section class="panel prep" id="prep"></section>
 
     <div class="two">
       <section class="panel">
