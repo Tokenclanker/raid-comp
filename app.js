@@ -102,6 +102,9 @@ const state = {
   bench: [],
   short: {},
   picked: null,        // slug picked for a swap
+  ranksOut: new Set(), // guild ranks left out (alts, social ranks)
+  needGear: true,      // damage spots: among equal loot competition, the less-geared player first
+  pending: null,       // edits from a shared link, applied once the roster has loaded
 };
 const bySlug = slug => state.members.find(m => m.slug === slug);
 
@@ -135,12 +138,14 @@ async function loadGuild(name) {
   progress();
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
     for (let m; (m = queue.shift());) {
-      try { const c = await relay("character", m.slug); m.spec = c.spec; m.trees = c.trees || []; }
+      try { const c = await relay("character", m.slug); m.spec = c.spec; m.trees = c.trees || []; m.gear = c.gear || null; }
       catch { /* hidden profile: class default */ }
       done++; progress();
     }
   }));
   for (const m of state.members) m.role = m.autoRole = defaultRole(m.classId, m.spec);
+  applyPending();
+  renderRanks();
   setStatus(`<b>${esc(state.guild)}</b> (${esc(state.faction)}): ${state.members.length} members at level ${state.minLevel}+${state.belowLevel ? `, ${state.belowLevel} below` : ""}.`);
   recommend();
   $("#results").hidden = false;
@@ -160,8 +165,10 @@ const lootCount = list => {
 };
 
 function recommend() {
-  const size = state.size, pool = state.members.filter(m => m.coming);
+  const size = state.size, pool = state.members.filter(m => m.coming && !state.ranksOut.has(m.rank));
   const rank = (a, b) => (b.level || 0) - (a.level || 0) || a.name.localeCompare(b.name);
+  // Damage dealers with the same loot competition: the one who needs gear more first (fewer epics and rares).
+  const dpsRank = state.needGear ? (a, b) => (a.level !== b.level ? rank(a, b) : gearScore(a) - gearScore(b) || rank(a, b)) : rank;
   const pick = [], used = new Set();
   const take = (role, n) => {
     const got = pool.filter(m => m.role === role && !used.has(m.slug)).sort(rank).slice(0, n);
@@ -178,7 +185,7 @@ function recommend() {
     if (!cands.length) break;
     const { g, c } = lootCount(pick);
     let best = null, bestScore = Infinity;
-    for (const m of cands.sort(rank)) {
+    for (const m of cands.sort(dpsRank)) {
       const k = lootGroup(m), score = 2 * (g[k] || 0) + (c[m.classId] || 0);
       if (score < bestScore) { best = m; bestScore = score; }
     }
@@ -193,6 +200,7 @@ function recommend() {
   state.bench = pool.filter(m => !used.has(m.slug)).sort(rank).map(m => m.slug);
   state.picked = null;
   render();
+  syncHash();
 }
 
 // Groups of 5: physical damage together, casters together, healers filling in; one shaman or paladin per group
@@ -359,8 +367,63 @@ function render() {
       <td class="num">${m.level}</td>
       <td>${specText(m)}${m.trees?.length ? ` <small class="muted">${m.trees.map(t => t.points).join(" / ")}</small>` : ""}</td>
       <td><select data-role="${esc(m.slug)}">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}"${m.role === k ? " selected" : ""}>${r.name}${k === m.autoRole ? " (from talents)" : ""}</option>`).join("")}</select></td>
-      <td>${raidSet.has(m.slug) ? `<span class="in">In the raid</span>` : m.coming ? `<span class="muted">Bench</span>` : `<span class="muted">Not coming</span>`}</td>
+      <td class="gear">${gearText(m)}</td>
+      <td>${raidSet.has(m.slug) ? `<span class="in">In the raid</span>` : state.ranksOut.has(m.rank) ? `<span class="muted">Rank left out</span>` : m.coming ? `<span class="muted">Bench</span>` : `<span class="muted">Not coming</span>`}</td>
     </tr>`).join("");
+}
+
+// ---- Gear and ranks -----------------------------------------------------------------------------------------------
+const gearScore = m => m.gear ? 2 * m.gear.epic + m.gear.rare : 99;   // unknown gear sorts last
+function gearText(m) {
+  if (!m.gear) return `<span class="muted">—</span>`;
+  const { epic, rare } = m.gear;
+  return epic || rare ? `${epic ? `<span class="q-epic">${epic} epic</span>` : ""}${epic && rare ? " · " : ""}${rare ? `<span class="q-rare">${rare} rare</span>` : ""}` : `<span class="muted">none yet</span>`;
+}
+
+function renderRanks() {
+  const counts = {};
+  for (const m of state.members) counts[m.rank] = (counts[m.rank] || 0) + 1;
+  const ranks = Object.keys(counts).map(Number).sort((x, y) => x - y);
+  $("#ranks").innerHTML = ranks.map(r => `<label class="rank-chk"><input type="checkbox" data-rank="${r}"${state.ranksOut.has(r) ? "" : " checked"}>
+    ${r === 0 ? "Guild Master" : `Rank ${r}`} <small class="muted">${counts[r]}</small></label>`).join("");
+}
+
+// ---- Shareable links: settings and edits in the address (nothing is stored) -------------------------------------
+function syncHash() {
+  if (!state.guild) return;
+  const p = [`g=${encodeURIComponent(state.guild)}`, `s=${state.size}`, `lvl=${state.minLevel}`];
+  if (state.raid) p.push(`r=${state.raid}`);
+  const d = DEFAULT_TARGETS[state.size];
+  if (state.targets.tank !== d.tank) p.push(`tk=${state.targets.tank}`);
+  if (state.targets.healer !== d.healer) p.push(`hl=${state.targets.healer}`);
+  if (state.ranksOut.size) p.push(`xr=${[...state.ranksOut].join(".")}`);
+  if (!state.needGear) p.push("ng=0");
+  const roles = state.members.filter(m => m.role !== m.autoRole).map(m => `${m.slug}~${m.role}`);
+  if (roles.length) p.push(`ro=${roles.join(".")}`);
+  const out = state.members.filter(m => !m.coming).map(m => m.slug);
+  if (out.length) p.push(`nc=${out.join(".")}`);
+  history.replaceState(null, "", "#" + p.join("&"));
+}
+
+function readPending(h) {
+  state.pending = {
+    tk: h.get("tk"), hl: h.get("hl"),
+    roles: (h.get("ro") || "").split(".").filter(Boolean).map(x => x.split("~")),
+    out: (h.get("nc") || "").split(".").filter(Boolean),
+  };
+  state.ranksOut = new Set((h.get("xr") || "").split(".").filter(x => x !== "").map(Number));
+  if (h.get("ng") === "0") state.needGear = false;
+}
+
+function applyPending() {
+  const p = state.pending;
+  if (!p) return;
+  state.pending = null;
+  if (p.tk != null) state.targets.tank = Math.max(0, Math.min(state.size, +p.tk || 0));
+  if (p.hl != null) state.targets.healer = Math.max(0, Math.min(state.size, +p.hl || 0));
+  $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
+  for (const [slug, role] of p.roles) { const m = bySlug(slug); if (m && ROLES[role]) m.role = role; }
+  for (const slug of p.out) { const m = bySlug(slug); if (m) m.coming = false; }
 }
 
 // ---- Raid prep (resistances and consumables) -----------------------------------------------------------------
@@ -421,7 +484,11 @@ function onChipClick(e) {
 }
 
 function bind() {
-  $("#form").onsubmit = e => { e.preventDefault(); loadGuild($("#guild").value); };
+  $("#form").onsubmit = e => {
+    e.preventDefault();
+    if ($("#guild").value.trim().toLowerCase() !== state.guild.toLowerCase()) { state.pending = null; state.ranksOut = new Set(); }
+    loadGuild($("#guild").value);
+  };
   $("#raid").onchange = () => {
     state.raid = $("#raid").value;
     const r = RAIDS[state.raid];
@@ -442,11 +509,23 @@ function bind() {
   $("#minLevel").onchange = () => {
     state.minLevel = Math.max(1, Math.min(60, $("#minLevel").value | 0));
     $("#minLevel").value = state.minLevel;
-    if (state.guild) loadGuild(state.guild);
+    if (state.guild) { syncHash(); readPending(new URLSearchParams(location.hash.slice(1))); loadGuild(state.guild); }
   };
   $("#rebuild").onclick = () => recommend();
   $("#groups").onclick = onChipClick;
   $("#bench").onclick = onChipClick;
+  $("#ranks").onchange = e => {
+    const r = +e.target.dataset.rank;
+    e.target.checked ? state.ranksOut.delete(r) : state.ranksOut.add(r);
+    recommend();
+  };
+  $("#needGear").onchange = () => { state.needGear = $("#needGear").checked; if (state.members.length) recommend(); };
+  $("#link").onclick = async () => {
+    syncHash();
+    try { await navigator.clipboard.writeText(location.href); $("#link").textContent = "Link copied!"; }
+    catch { prompt("Copy this link:", location.href); }
+    setTimeout(() => ($("#link").textContent = "Copy link"), 2000);
+  };
   $("#roster").onchange = e => {
     const t = e.target;
     if (t.dataset.coming) { bySlug(t.dataset.coming).coming = t.checked; recommend(); }
@@ -461,15 +540,13 @@ function bind() {
   };
 }
 
-function syncHash() {
-  if (state.guild) history.replaceState(null, "", `#g=${encodeURIComponent(state.guild)}&s=${state.size}&lvl=${state.minLevel}${state.raid ? `&r=${state.raid}` : ""}`);
-}
-
 function init() {
   bind();
   const h = new URLSearchParams(location.hash.slice(1));
   if (DEFAULT_TARGETS[h.get("s")]) state.size = +h.get("s");
   if (+h.get("lvl")) state.minLevel = Math.max(1, Math.min(60, +h.get("lvl")));
+  readPending(h);
+  $("#needGear").checked = state.needGear;
   state.targets = { ...DEFAULT_TARGETS[state.size] };
   $("#raid").innerHTML = Object.entries(RAIDS).map(([k, r]) => `<option value="${k}">${esc(r.name)}${r.size ? ` (${r.size})` : ""}</option>`).join("");
   if (RAIDS[h.get("r")]?.size) { state.raid = h.get("r"); state.size = RAIDS[state.raid].size; state.targets = { ...DEFAULT_TARGETS[state.size] }; }

@@ -138,3 +138,13 @@ td select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
 .okc { color: var(--good); font-weight: 600; }
 .warnc { color: var(--bad); }
 .group.good { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 45%, transparent); }
+
+/* Ranks, gear, options */
+.controls label.inline { display: flex; align-items: center; gap: 8px; align-self: end; text-transform: none; font-size: 14px; font-weight: 500; color: var(--text); letter-spacing: 0; padding-bottom: 8px; }
+.ranks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0 12px; }
+.ranks .lbl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+#ranks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.rank-chk { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.gear { white-space: nowrap; font-size: 13px; }
+.q-epic { color: #a335ee; font-weight: 600; } .q-rare { color: #0070dd; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .q-epic { color: #c27bf5; } .q-rare { color: #4ea1ff; } }
