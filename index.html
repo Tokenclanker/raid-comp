@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raid Comp · WoW Forever</title>
+  <meta name="description" content="Type a WoW Forever guild name and get a 40 or 20 person raid comp from the Armory: tanks, healers and damage, balanced so fewer people compete for the same loot.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b8862b'/%3E%3Cpath d='M9 8h14l-2 16-5 3-5-3z' fill='%23231a10'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="./">Raid Comp <small>WoW Forever</small></a>
+    <a class="ext" href="https://tokenclanker.github.io/wow-forever-favor/">Market tools ↗</a>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <section class="intro">
+    <h1>Raid comp organizer</h1>
+    <p class="lead">Type your guild's name. The roster and everyone's talents come from the Armory, and you get a raid with the tanks and healers you ask for. The damage spots go to the mix where the fewest people want the same gear and tier set.</p>
+    <form id="form" class="search">
+      <input id="guild" type="search" placeholder="Guild name, e.g. Out of Network Healers" autocomplete="off" required aria-label="Guild name">
+      <button type="submit">Build the raid</button>
+    </form>
+    <div class="controls">
+      <label>Raid size
+        <select id="size"><option value="40">40 (8 groups)</option><option value="20">20 (4 groups)</option></select>
+      </label>
+      <label>Tanks <input id="tanks" type="number" min="0" max="40" inputmode="numeric"></label>
+      <label>Healers <input id="healers" type="number" min="0" max="40" inputmode="numeric"></label>
+      <label>Minimum level <input id="minLevel" type="number" min="1" max="60" inputmode="numeric"></label>
+    </div>
+    <p class="status" id="status">WoW Forever, US region. Nothing you do here is saved.</p>
+  </section>
+
+  <div id="results" hidden>
+    <section class="panel">
+      <div class="summary" id="summary"></div>
+    </section>
+
+    <section class="panel">
+      <div class="head">
+        <h2>Groups</h2>
+        <div class="actions">
+          <button id="rebuild" class="ghost">Rebuild</button>
+          <button id="copy">Copy for Discord</button>
+        </div>
+      </div>
+      <p class="muted" id="hint"></p>
+      <div class="groups" id="groups"></div>
+      <h3 class="sub">Bench</h3>
+      <div class="bench" id="bench"></div>
+      <details id="exportBox" class="export"><summary>Text to paste</summary><textarea id="exportText" rows="10" readonly></textarea></details>
+    </section>
+
+    <div class="two">
+      <section class="panel">
+        <h2>Loot competition</h2>
+        <p class="muted">How many people in this raid want each kind of gear. Shorter bars mean fewer people rolling on the same drops.</p>
+        <div id="loot" class="bars"></div>
+        <h3 class="sub">Tier set competition (same class)</h3>
+        <div id="tier" class="tiers"></div>
+      </section>
+      <section class="panel">
+        <h2>Raid utility</h2>
+        <ul id="utility" class="utility"></ul>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Roster</h2>
+      <p class="muted">Untick anyone who isn't coming, or change a role (for example a Fury warrior who tanks). The raid rebuilds when you do.</p>
+      <div class="scroll">
+        <table class="roster">
+          <thead><tr><th>Coming</th><th>Class</th><th class="num">Level</th><th>Talents</th><th>Role</th><th>Spot</th></tr></thead>
+          <tbody id="roster"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <details class="panel how">
+    <summary>How the raid is picked</summary>
+    <ul>
+      <li><b>Roles</b> come from each member's talent tree with the most points on the Armory: Protection warriors and paladins tank; Holy and Discipline priests, Holy paladins, Restoration shamans and druids heal; Shadow priests, Balance druids and Elemental shamans are casters; Feral druids count as melee. No talents read yet: the class's usual role. You can change any role in the roster.</li>
+      <li><b>Tanks and healers</b> are filled first with the counts you set, highest level first.</li>
+      <li><b>Damage spots</b> are filled one at a time with whoever adds the least loot competition: the kind of gear they want (plate strength, leather agility, spell damage, …) counts double, and their class (tier set tokens) counts once.</li>
+      <li><b>Groups</b>: physical damage and tanks together, casters together, healers filling the gaps, and one shaman or paladin per group where there are enough, since totems and auras only reach their own group.</li>
+      <li>Profiles can be a few hours behind the game, and hidden profiles get their class's usual role. Nothing is saved: copy the raid to Discord when you're happy with it.</li>
+    </ul>
+  </details>
+</main>
+
+<footer class="wrap foot">
+  <p>World of Warcraft® and Blizzard Entertainment® are trademarks of Blizzard Entertainment, Inc. This fan site is not affiliated with or endorsed by Blizzard. Character data from the Blizzard Battle.net API.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
