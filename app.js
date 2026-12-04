@@ -82,7 +82,7 @@ const UTILITY = [
 ];
 
 // ---- State ---------------------------------------------------------------------------------------------------------
-const DEFAULT_TARGETS = { 40: { tank: 4, healer: 11 }, 20: { tank: 2, healer: 5 } };
+const DEFAULT_TARGETS = { 40: { tank: 4, healer: 11 }, 20: { tank: 2, healer: 5 }, 10: { tank: 2, healer: 3 } };
 const state = {
   guild: "", faction: "",
   members: [],         // { slug, name, level, classId, spec, trees, role, autoRole, coming }
@@ -203,9 +203,12 @@ function arrange(list, n) {
   let gi = 0;
   const place = arr => { for (const m of arr) { while (gi < n && free(groups[gi]) === 0) gi++; if (gi < n) groups[gi].push(m); else return false; } return true; };
   place(phys);
-  if (gi < n && groups[gi].length > 1 && cast.length) gi++;   // casters start a fresh group
+  if (gi + 1 < n && groups[gi].length > 1 && cast.length) gi++;   // casters start a fresh group when there's one left
   place(cast);
   gi = 0; place([...heal, ...extraSupport]);
+  // Anyone not placed yet (small raids) goes into the first group with room.
+  const placed = new Set(groups.flat());
+  for (const m of list) if (!placed.has(m)) groups.find(g => g.length < 5)?.push(m);
   return groups.map(g => g.map(m => m.slug));
 }
 
@@ -360,7 +363,7 @@ function syncHash() {
 function init() {
   bind();
   const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("s") === "20") state.size = 20;
+  if (DEFAULT_TARGETS[h.get("s")]) state.size = +h.get("s");
   if (+h.get("lvl")) state.minLevel = Math.max(1, Math.min(60, +h.get("lvl")));
   state.targets = { ...DEFAULT_TARGETS[state.size] };
   $("#size").value = state.size; $("#minLevel").value = state.minLevel;

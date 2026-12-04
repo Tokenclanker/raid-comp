@@ -1,6 +1,6 @@
 # Raid Comp · WoW Forever
 
-Type a WoW Forever (US) guild name and get a 40 or 20 person raid comp from the Armory: the tanks and healers you
+Type a WoW Forever (US) guild name and get a 40, 20 or 10 person raid comp from the Armory: the tanks and healers you
 ask for, damage spots filled so as few people as possible want the same gear and tier set, groups of 5 with a shaman
 or paladin per group, and a copy-for-Discord export. Nothing is saved.
 
