@@ -12,6 +12,7 @@ const ALLOWED_ORIGINS = ["https://tokenclanker.github.io", "http://localhost:517
 const API = "https://us.api.blizzard.com";
 const NAMESPACE = "profile-forever-us";
 const CACHE_SECONDS = 1800;
+const VERSION = 3;   // bump when the answers change shape, so cached answers from an older relay aren't served
 
 let token = null, tokenExpires = 0;
 
@@ -101,6 +102,7 @@ async function character(env, name) {
       spec: top && top.points > 0 ? top.name : null,
       trees,
       talents: specs ? talents : null,
+      relay: VERSION,
       gear: gear ? { epic: q.EPIC || 0, rare: q.RARE || 0, uncommon: q.UNCOMMON || 0, slots } : null,
     },
   };
@@ -126,7 +128,7 @@ export default {
     });
     if (!name) return json(400, { error: "Add ?name=" });
 
-    const cacheKey = new Request(`${url.origin}${url.pathname}?name=${encodeURIComponent(slugify(name))}`);
+    const cacheKey = new Request(`${url.origin}${url.pathname}?v=${VERSION}&name=${encodeURIComponent(slugify(name))}`);
     const hit = await caches.default.match(cacheKey);
     if (hit) {
       const res = new Response(hit.body, hit);
