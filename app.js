@@ -368,12 +368,14 @@ function render() {
       ${Array.from({ length: Math.max(0, (state.caps[i] || 5) - g.length) }, () => `<button class="chip empty" data-group="${i}">empty slot</button>`).join("")}
     </div>`;
   }).join("");
-  $("#benchBox").hidden = state.mode === "dungeon";
-  $("#bench").innerHTML = state.bench.map(chip).join("") || `<span class="muted">Nobody on the bench.</span>`;
+  const pickedInGroup = state.picked && state.groups.some(g => g.includes(state.picked));
+  $("#benchBox").hidden = state.mode === "dungeon" && !state.bench.length && !pickedInGroup;
+  $("#bench").innerHTML = (pickedInGroup ? `<button class="chip empty to-bench">Move ${esc(bySlug(state.picked)?.name.split(" ")[0] || "")} to the bench</button>` : "")
+    + (state.bench.map(chip).join("") || (pickedInGroup ? "" : `<span class="muted">Nobody on the bench.</span>`));
   $("#undo").disabled = !state.history.length;
   $("#hint").textContent = state.picked
-    ? `Moving ${bySlug(state.picked)?.name}: tap someone to swap, or an empty slot. Tap them again to cancel.`
-    : "Tap a player, then another player or an empty slot, to swap them.";
+    ? `Moving ${bySlug(state.picked)?.name}: tap someone to swap, an empty slot to move them there${state.groups.some(g => g.includes(state.picked)) ? ", or \"Move to the bench\"" : ""}. Tap them again to cancel.`
+    : "Tap a player, then another player or an empty slot, to swap them. To sit someone out, tap them, then \"Move to the bench\".";
 
   // Loot pressure
   const { g, c } = lootCount(inRaid);
@@ -548,6 +550,16 @@ function where(slug) {
 function onChipClick(e) {
   const b = e.target.closest(".chip");
   if (!b) return;
+  if (b.classList.contains("to-bench")) {
+    if (!state.picked) return;
+    pushHistory();
+    const [list, j] = where(state.picked);
+    list.splice(j, 1);
+    state.bench.unshift(state.picked);
+    const m = bySlug(state.picked);
+    if (m) m.why = "Moved to the bench by you";
+    state.picked = null; render(); return;
+  }
   if (b.classList.contains("empty")) {
     if (!state.picked) return;
     pushHistory();

@@ -164,3 +164,5 @@ td select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
 .roster-actions { margin: 0 0 10px; }
 button:disabled { opacity: .45; cursor: default; }
 input:disabled { opacity: .55; }
+
+.chip.to-bench { width: auto; border-color: var(--accent); color: var(--accent); font-weight: 600; }
