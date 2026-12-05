@@ -25,11 +25,11 @@
       <button type="submit">Build the raid</button>
     </form>
     <div class="controls">
-      <label>Raid
+      <label id="raidLbl">Raid
         <select id="raid" class="wide"></select>
       </label>
       <label>Raid size
-        <select id="size"><option value="40">40 (8 groups)</option><option value="20">20 (4 groups)</option><option value="10">10 (2 groups)</option></select>
+        <select id="size"><option value="40">40 (8 groups)</option><option value="20">20 (4 groups)</option><option value="10">10 (2 groups)</option><option value="dungeon">Dungeon groups (everyone ticked)</option></select>
       </label>
       <label>Tanks <input id="tanks" type="number" min="0" max="40" inputmode="numeric"></label>
       <label>Healers <input id="healers" type="number" min="0" max="40" inputmode="numeric"></label>
@@ -48,6 +48,7 @@
       <div class="head">
         <h2>Groups</h2>
         <div class="actions">
+          <button id="undo" class="ghost" disabled>Undo</button>
           <button id="rebuild" class="ghost">Rebuild</button>
           <button id="link" class="ghost">Copy link</button>
           <button id="copy">Copy for Discord</button>
@@ -55,31 +56,33 @@
       </div>
       <p class="muted" id="hint"></p>
       <div class="groups" id="groups"></div>
-      <h3 class="sub">Bench</h3>
-      <div class="bench" id="bench"></div>
+      <div id="benchBox"><h3 class="sub">Bench</h3>
+      <div class="bench" id="bench"></div></div>
       <details id="exportBox" class="export"><summary>Text to paste</summary><textarea id="exportText" rows="10" readonly></textarea></details>
     </section>
 
     <section class="panel prep" id="prep"></section>
 
-    <div class="two">
-      <section class="panel">
+    <section class="panel">
         <h2>Loot competition</h2>
         <p class="muted">How many people in this raid want each kind of gear. Shorter bars mean fewer people rolling on the same drops.</p>
         <div id="loot" class="bars"></div>
         <h3 class="sub">Tier set competition (same class)</h3>
         <div id="tier" class="tiers"></div>
       </section>
-      <section class="panel">
-        <h2>Raid utility</h2>
-        <ul id="utility" class="utility"></ul>
-      </section>
-    </div>
+
+    <section class="panel">
+      <h2>Coverage</h2>
+      <p class="muted">Only counted when someone in the raid really has it: the right level, and the talent where one is needed (read from the Armory). <b>?</b> means a provider exists but something can't be checked; ✗ means nobody has it.</p>
+      <div id="coverage" class="coverage"></div>
+      <p class="muted small" id="mechVersion"></p>
+    </section>
 
     <section class="panel">
       <h2>Roster</h2>
       <p class="muted">Untick anyone who isn't coming, or change a role (for example a Fury warrior who tanks). The raid rebuilds when you do, and "Copy link" keeps your changes in the link.</p>
       <div class="ranks"><span class="lbl">Guild ranks to include</span><div id="ranks"></div></div>
+      <div class="actions roster-actions"><button id="allIn" class="ghost">Tick everyone</button><button id="allOut" class="ghost">Untick everyone</button></div>
       <div class="scroll">
         <table class="roster">
           <thead><tr><th>Coming</th><th>Class</th><th class="num">Level</th><th>Talents</th><th>Role</th><th>Gear</th><th>Spot</th></tr></thead>
@@ -96,6 +99,8 @@
       <li><b>Tanks and healers</b> are filled first: by default one of each per group of 5, so every group can be the standard 1 tank, 1 healer, 3 damage. Change the counts if your raid needs more healers. Highest level first.</li>
       <li><b>Damage spots</b> are filled one at a time with whoever adds the least loot competition: the kind of gear they want (plate strength, leather agility, spell damage, …) counts double, and their class (tier set tokens) counts once. With "Favour players who need gear", a tie goes to whoever has fewer epic and rare pieces equipped (the Armory shows quality, not item level).</li>
       <li><b>Guild ranks</b>: untick a rank (alts, socials) to leave everyone in it out. The Armory only gives rank numbers, not their names.</li>
+      <li><b>Coverage</b> counts an ability only when someone in the raid really has it: the level it's learned at, and the talent where one is needed (Trueshot Aura, Leader of the Pack, Moonkin Form, Blessing of Kings, Winter's Chill, …), checked against each character's talents on the Armory. Hidden talents show as conditional, never as covered. Ability levels are WoW Classic 1.12's; anything Forever may have changed (like Fear Ward) shows as unknown.</li>
+      <li><b>Dungeon groups</b>: pick "Dungeon groups" as the size, tick who's online, and everyone is split into as few groups as it takes (12 people: three groups of 4), each with a tank and a healer where possible and as little loot competition inside each group as possible.</li>
       <li><b>Groups</b>: each group of 5 aims for 1 tank, 1 healer and 3 damage, then for nobody in the group wanting the same drops (the same kind of gear, or the same class's tier set). Party buffs that reach the right people (totems, Battle Shout, Trueshot Aura, Leader of the Pack, Moonkin aura, paladin auras) only break ties. Players are swapped between groups until no swap helps; each group's header shows its shape and any gear its members would both roll on.</li>
       <li>Profiles can be a few hours behind the game, and hidden profiles get their class's usual role. Nothing is saved: copy the raid to Discord when you're happy with it, or use "Copy link", which keeps the raid, sizes, ranks, role changes and who isn't coming in the link itself.</li>
     </ul>

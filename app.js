@@ -5,6 +5,7 @@
 // damage dealers so as few people as possible want the same gear and tier set.
 
 import { RAIDS, BY_ROLE } from "./raids.js";
+import { EFFECTS, KIND_LABEL, MECHANICS_VERSION, coverage, provides, reason } from "./mechanics.js";
 
 const RELAY = "https://wow-forever-relay.justin-kelley.workers.dev";
 const PARALLEL = 6;
@@ -76,18 +77,6 @@ function lootGroup(m) {
   return "plate";
 }
 
-// Raid utility worth having at least one of.
-const UTILITY = [
-  ["Fortitude", m => m.classId === 5],
-  ["Arcane Intellect", m => m.classId === 8],
-  ["Mark of the Wild", m => m.classId === 11],
-  ["Decurse", m => m.classId === 8 || m.classId === 11],
-  ["Totems or Blessings", m => m.classId === 7 || m.classId === 2],
-  ["Tranquilizing Shot", m => m.classId === 3 && m.level >= 60],
-  ["Summons and Healthstones", m => m.classId === 9],
-  ["Battle Rez", m => m.classId === 11 && m.level >= 20],
-];
-
 // ---- State ---------------------------------------------------------------------------------------------------------
 // The standard group of 5: 1 tank, 1 healer, 3 damage. Targets default to one tank and one healer per group.
 const SIZES = [40, 20, 10];
@@ -105,6 +94,9 @@ const state = {
   ranksOut: new Set(), // guild ranks left out (alts, social ranks)
   needGear: true,      // damage spots: among equal loot competition, the less-geared player first
   pending: null,       // edits from a shared link, applied once the roster has loaded
+  mode: "raid",        // "raid": fixed size, bench; "dungeon": everyone ticked, split into groups of 4-5
+  caps: [],            // size of each group
+  history: [],         // earlier layouts, for Undo
 };
 const bySlug = slug => state.members.find(m => m.slug === slug);
 
@@ -128,7 +120,8 @@ async function loadGuild(name) {
   const all = (g.members || []).filter(m => CLASSES[m.classId]);
   const eligible = all.filter(m => (m.level || 0) >= state.minLevel);
   state.belowLevel = all.length - eligible.length;
-  state.members = eligible.map(m => ({ ...m, spec: null, trees: [], coming: true }));
+  state.members = eligible.map(m => ({ ...m, spec: null, trees: [], talents: null, coming: true }));
+  state.history = [];
   syncHash();
 
   // Specs: a few lookups at a time.
@@ -138,7 +131,7 @@ async function loadGuild(name) {
   progress();
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
     for (let m; (m = queue.shift());) {
-      try { const c = await relay("character", m.slug); m.spec = c.spec; m.trees = c.trees || []; m.gear = c.gear || null; }
+      try { const c = await relay("character", m.slug); m.spec = c.spec; m.trees = c.trees || []; m.gear = c.gear || null; m.talents = c.talents ?? null; }
       catch { /* hidden profile: class default */ }
       done++; progress();
     }
@@ -164,15 +157,32 @@ const lootCount = list => {
   return { g, c };
 };
 
-function recommend() {
-  const size = state.size, pool = state.members.filter(m => m.coming && !state.ranksOut.has(m.rank));
+// Split n people into k groups as evenly as possible (12 -> 4, 4, 4; 13 -> 5, 4, 4).
+const evenCaps = (n, k) => Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
+
+function recommend(keepHistory) {
+  if (!keepHistory && state.groups.length) pushHistory();
+  const pool = state.members.filter(m => m.coming && !state.ranksOut.has(m.rank));
+  const dungeon = state.mode === "dungeon";
+  if (dungeon) {
+    // Dungeon groups: everyone ticked, in as few groups of 5 as it takes, a tank and a healer for each.
+    const k = Math.max(1, Math.ceil(pool.length / 5));
+    state.size = pool.length;
+    state.targets = { tank: k, healer: k };
+    $("#tanks").value = k; $("#healers").value = k;
+  }
+  const size = state.size;
   const rank = (a, b) => (b.level || 0) - (a.level || 0) || a.name.localeCompare(b.name);
   // Damage dealers with the same loot competition: the one who needs gear more first (fewer epics and rares).
   const dpsRank = state.needGear ? (a, b) => (a.level !== b.level ? rank(a, b) : gearScore(a) - gearScore(b) || rank(a, b)) : rank;
   const pick = [], used = new Set();
+  for (const m of state.members) m.why = "";
   const take = (role, n) => {
     const got = pool.filter(m => m.role === role && !used.has(m.slug)).sort(rank).slice(0, n);
-    got.forEach(m => { used.add(m.slug); pick.push(m); });
+    got.forEach(m => {
+      used.add(m.slug); pick.push(m);
+      m.why = `${ROLES[role].name} spot: ${m.role === m.autoRole ? "role from talents" : "role you set"}, highest level first`;
+    });
     return got.length;
   };
   const tanks = take("tank", state.targets.tank);
@@ -189,15 +199,29 @@ function recommend() {
       const k = lootGroup(m), score = 2 * (g[k] || 0) + (c[m.classId] || 0);
       if (score < bestScore) { best = m; bestScore = score; }
     }
+    const k = lootGroup(best);
+    best.why = `Damage spot: adds the least loot competition (${g[k] || 0} already want ${LOOT_SHORT[k]}, ${c[best.classId] || 0} other ${CLASSES[best.classId].name.toLowerCase()}s for the tier set)`
+      + (state.needGear && best.gear ? `; ${best.gear.epic} epic and ${best.gear.rare} rare pieces` : "");
     used.add(best.slug); pick.push(best); dps++;
+  }
+  // Dungeon groups: everyone ticked goes in, so spare tanks and healers fill the remaining spots.
+  if (dungeon) for (const m of pool.filter(m => !used.has(m.slug)).sort(rank)) {
+    m.why = `Spare ${ROLES[m.role].name.toLowerCase()}: more ${m.role}s than groups, so they fill a damage spot`;
+    used.add(m.slug); pick.push(m);
   }
   state.short = {
     tank: state.targets.tank - tanks,
     healer: state.targets.healer - heals,
-    dps: dpsWanted - dps,
+    dps: dungeon ? 0 : dpsWanted - dps,
   };
-  state.groups = arrange(pick, size / 5);
-  state.bench = pool.filter(m => !used.has(m.slug)).sort(rank).map(m => m.slug);
+  const k = dungeon ? Math.max(1, Math.ceil(size / 5)) : size / 5;
+  state.caps = dungeon ? evenCaps(size, k) : Array(k).fill(5);
+  state.groups = arrange(pick, state.caps);
+  const benched = pool.filter(m => !used.has(m.slug)).sort(rank);
+  for (const m of benched) m.why = m.role === "tank" || m.role === "healer"
+    ? `Bench: all ${state.targets[m.role]} ${m.role} spots are filled by higher-level players`
+    : `Bench: the damage spots went to players who add less loot competition`;
+  state.bench = benched.map(m => m.slug);
   state.picked = null;
   render();
   syncHash();
@@ -205,7 +229,8 @@ function recommend() {
 
 // Groups of 5: physical damage together, casters together, healers filling in; one shaman or paladin per group
 // where there are enough (totems and auras only reach their own group).
-function arrange(list, n) {
+function arrange(list, caps) {
+  const n = caps.length;
   const groups = Array.from({ length: n }, () => []);
   const support = list.filter(m => (m.classId === 7 || m.classId === 2) && m.role !== "tank");
   const rest = list.filter(m => !support.includes(m));
@@ -216,17 +241,17 @@ function arrange(list, n) {
   support.sort((a, b) => (DPS.has(b.role) && b.role !== "caster") - (DPS.has(a.role) && a.role !== "caster"));
   support.slice(0, n).forEach((m, i) => groups[i].push(m));
   const extraSupport = support.slice(n);
-  const free = g => 5 - g.length;
+  const free = i => caps[i] - groups[i].length;
   let gi = 0;
-  const place = arr => { for (const m of arr) { while (gi < n && free(groups[gi]) === 0) gi++; if (gi < n) groups[gi].push(m); else return false; } return true; };
+  const place = arr => { for (const m of arr) { while (gi < n && free(gi) <= 0) gi++; if (gi < n) groups[gi].push(m); else return false; } return true; };
   place(phys);
   if (gi + 1 < n && groups[gi].length > 1 && cast.length) gi++;   // casters start a fresh group when there's one left
   place(cast);
   gi = 0; place([...heal, ...extraSupport]);
   // Anyone not placed yet (small raids) goes into the first group with room.
   const placed = new Set(groups.flat());
-  for (const m of list) if (!placed.has(m)) groups.find(g => g.length < 5)?.push(m);
-  optimize(groups);
+  for (const m of list) if (!placed.has(m)) groups.find((g, i) => g.length < caps[i])?.push(m);
+  optimize(groups, caps);
   return groups.map(g => g.map(m => m.slug));
 }
 
@@ -244,37 +269,48 @@ function groupScore(g) {
   for (const m of g) { const k = lootGroup(m); loot[k] = (loot[k] || 0) + 1; cls[m.classId] = (cls[m.classId] || 0) + 1; }
   for (const c of Object.values(loot)) if (c > 1) s -= 6 * (c - 1);
   for (const c of Object.values(cls)) if (c > 1) s -= 4 * (c - 1);
-  const melee = n("melee") + n("tank"), phys = melee + n("ranged"), mana = n("caster") + n("healer");
-  let buff = 0;
-  if (has(m => m.classId === 7)) buff += 2 * phys + 1.5 * mana;                     // totems
-  if (has(m => m.classId === 1)) buff += 1.5 * melee;                                // Battle Shout
-  if (has(m => m.classId === 3)) buff += phys;                                       // Trueshot Aura
-  if (has(m => m.classId === 11 && m.role === "melee")) buff += melee;               // Leader of the Pack
-  if (has(m => m.classId === 11 && m.role === "caster")) buff += n("caster");        // Moonkin aura
-  if (has(m => m.classId === 2)) buff += 0.5 * g.length;                             // paladin aura
-  return s + 0.2 * buff;
+  return s + 0.2 * partyValue(g);
+}
+
+// Party buffs the group really gets (talents checked), worth more the more members use them.
+// A shaman drops one totem per element, so Windfury and Grace of Air (both air) count once.
+const PARTY = EFFECTS.filter(e => e.kind === "party");
+const TOTEM_ELEMENT = { wf: "air", goa: "air", soe: "earth", manaspring: "water", manatide: "water" };
+function partyBuffs(g) {
+  return PARTY.map(e => ({ e, who: g.filter(m => e.providers.some(p => provides(m, p) === "yes")) })).filter(x => x.who.length);
+}
+function partyValue(g) {
+  const n = r => g.filter(m => m.role === r).length;
+  const users = { melee: n("melee") + n("tank"), physical: n("melee") + n("tank") + n("ranged"), mana: n("caster") + n("healer"), caster: n("caster"), all: g.length };
+  const best = {};
+  let v = 0;
+  for (const { e } of partyBuffs(g)) {
+    const val = users[e.for] || 0, el = TOTEM_ELEMENT[e.id];
+    if (el) best[el] = Math.max(best[el] || 0, val); else v += val;
+  }
+  return v + Object.values(best).reduce((x, y) => x + y, 0);
 }
 
 // What a group header says: its shape, and any drops two of its members would both want.
 function groupNote(g) {
   const n = r => g.filter(m => m.role === r).length, dps = g.length - n("tank") - n("healer");
-  const ok = n("tank") === 1 && n("healer") === 1 && dps === 3;
+  const ok = n("tank") === 1 && n("healer") === 1 && dps === g.length - 2;
   const loot = {}, cls = {};
   for (const m of g) { (loot[lootGroup(m)] ||= []).push(m); (cls[m.classId] ||= []).push(m); }
   const clash = [
     ...Object.entries(cls).filter(([, l]) => l.length > 1).map(([c, l]) => `${l.length} ${CLASSES[c].name.toLowerCase()}s share a tier set`),
     ...Object.entries(loot).filter(([k, l]) => l.length > 1 && new Set(l.map(m => m.classId)).size > 1).map(([k, l]) => `${l.length} want ${LOOT_SHORT[k]}`),
   ];
-  return { shape: `${n("tank")} tank · ${n("healer")} healer · ${dps} damage`, ok, clash };
+  return { shape: `${n("tank")} tank · ${n("healer")} healer · ${dps} damage`, ok, clash, buffs: partyBuffs(g).map(x => x.e.name) };
 }
 
 // Swap players between groups (or into an empty slot) while that raises the total score.
-function optimize(groups) {
+function optimize(groups, caps) {
   for (let pass = 0; pass < 300; pass++) {
     let best = 0, move = null;
     for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) {
       const A = groups[a], B = groups[b], base = groupScore(A) + groupScore(B);
-      const ia = [...A.keys(), ...(A.length < 5 ? [-1] : [])], ib = [...B.keys(), ...(B.length < 5 ? [-1] : [])];
+      const ia = [...A.keys(), ...(A.length < caps[a] ? [-1] : [])], ib = [...B.keys(), ...(B.length < caps[b] ? [-1] : [])];
       for (const i of ia) for (const j of ib) {
         if (i < 0 && j < 0) continue;
         const A2 = [...A], B2 = [...B];
@@ -299,7 +335,7 @@ function chip(slug) {
   const m = bySlug(slug);
   if (!m) return "";
   return `<button class="chip${state.picked === slug ? " picked" : ""}" data-slug="${esc(slug)}" style="--c:${CLASSES[m.classId].color}"
-    title="${esc(`${m.name}: ${m.spec || "no talents read"} ${CLASSES[m.classId].name}, level ${m.level}`)}">
+    title="${esc(`${m.name}: ${m.spec || "no talents read"} ${CLASSES[m.classId].name}, level ${m.level}${m.why ? `\n${m.why}` : ""}`)}">
     ${roleTag(m.role)}<span class="nm">${esc(m.name.split(" ")[0])}<span class="sur">${esc(m.name.slice(m.name.split(" ")[0].length))}</span></span><small>${esc(m.spec || CLASSES[m.classId].name)}</small></button>`;
 }
 
@@ -318,7 +354,7 @@ function render() {
     <div class="stat"><span>${ROLES.tank.icon} Tanks</span><b>${count("tank")}</b><small>of ${state.targets.tank}</small></div>
     <div class="stat"><span>${ROLES.healer.icon} Healers</span><b>${count("healer")}</b><small>of ${state.targets.healer}</small></div>
     <div class="stat"><span>⚔ Damage</span><b>${count("dps")}</b><small>${count("melee")} melee · ${count("ranged")} ranged · ${count("caster")} caster</small></div>
-    <div class="stat"><span>In the raid</span><b>${inRaid.length}</b><small>of ${state.size}${state.bench.length ? ` · ${state.bench.length} on the bench` : ""}</small></div>
+    <div class="stat"><span>${state.mode === "dungeon" ? "In groups" : "In the raid"}</span><b>${inRaid.length}</b><small>${state.mode === "dungeon" ? `${state.groups.length} group${state.groups.length === 1 ? "" : "s"} of ${[...new Set(state.caps)].sort().reverse().join(" or ")}` : `of ${state.size}${state.bench.length ? ` · ${state.bench.length} on the bench` : ""}`}</small></div>
     ${warn.length ? `<p class="warn">Not enough people: ${warn.join(", ")}. ${state.minLevel > 1 ? "Try a lower minimum level, or mark more people as coming." : ""}</p>` : ""}`;
 
   // Groups
@@ -327,12 +363,14 @@ function render() {
     return `
     <div class="group${note.ok && !note.clash.length ? " good" : ""}" data-group="${i}">
       <h3>Group ${i + 1}</h3>
-      <p class="gnote"><span class="${note.ok ? "okc" : "warnc"}">${note.ok ? "✓ " : ""}${note.shape}</span>${note.clash.map(c => `<span class="warnc">⚠ ${esc(c)}</span>`).join("")}</p>
+      <p class="gnote"><span class="${note.ok ? "okc" : "warnc"}">${note.ok ? "✓ " : ""}${note.shape}</span>${note.clash.map(c => `<span class="warnc">⚠ ${esc(c)}</span>`).join("")}${note.buffs.length ? `<span class="gbuffs">${note.buffs.map(esc).join(" · ")}</span>` : ""}</p>
       ${[...g].sort((x, y) => ROLE_ORDER[bySlug(x)?.role] - ROLE_ORDER[bySlug(y)?.role]).map(chip).join("")}
-      ${Array.from({ length: 5 - g.length }, () => `<button class="chip empty" data-group="${i}">empty slot</button>`).join("")}
+      ${Array.from({ length: Math.max(0, (state.caps[i] || 5) - g.length) }, () => `<button class="chip empty" data-group="${i}">empty slot</button>`).join("")}
     </div>`;
   }).join("");
+  $("#benchBox").hidden = state.mode === "dungeon";
   $("#bench").innerHTML = state.bench.map(chip).join("") || `<span class="muted">Nobody on the bench.</span>`;
+  $("#undo").disabled = !state.history.length;
   $("#hint").textContent = state.picked
     ? `Moving ${bySlug(state.picked)?.name}: tap someone to swap, or an empty slot. Tap them again to cancel.`
     : "Tap a player, then another player or an empty slot, to swap them.";
@@ -349,11 +387,7 @@ function render() {
     return `<span class="tier${n >= 6 ? " hot" : ""}" style="--c:${cl.color}">${cl.name} <b>${n}</b></span>`;
   }).join("");
 
-  // Utility
-  $("#utility").innerHTML = [...UTILITY, ...(RAIDS[state.raid]?.utility || [])].map(([name, has]) => {
-    const ok = inRaid.some(has);
-    return `<li class="${ok ? "ok" : "miss"}">${ok ? "✓" : "✗"} ${name}</li>`;
-  }).join("");
+  renderCoverage(inRaid);
 
   renderPrep(inRaid);
 
@@ -368,7 +402,7 @@ function render() {
       <td>${specText(m)}${m.trees?.length ? ` <small class="muted">${m.trees.map(t => t.points).join(" / ")}</small>` : ""}</td>
       <td><select data-role="${esc(m.slug)}">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}"${m.role === k ? " selected" : ""}>${r.name}${k === m.autoRole ? " (from talents)" : ""}</option>`).join("")}</select></td>
       <td class="gear">${gearText(m)}</td>
-      <td>${raidSet.has(m.slug) ? `<span class="in">In the raid</span>` : state.ranksOut.has(m.rank) ? `<span class="muted">Rank left out</span>` : m.coming ? `<span class="muted">Bench</span>` : `<span class="muted">Not coming</span>`}</td>
+      <td title="${esc(m.why || "")}">${raidSet.has(m.slug) ? `<span class="in">${state.mode === "dungeon" ? "In a group" : "In the raid"}</span>` : state.ranksOut.has(m.rank) ? `<span class="muted">Rank left out</span>` : m.coming ? `<span class="muted">Bench</span>` : `<span class="muted">Not coming</span>`}</td>
     </tr>`).join("");
 }
 
@@ -388,14 +422,22 @@ function renderRanks() {
     ${r === 0 ? "Guild Master" : `Rank ${r}`} <small class="muted">${counts[r]}</small></label>`).join("");
 }
 
+// Dungeon mode: group count and tanks / healers follow from who's ticked.
+function setModeUI() {
+  const d = state.mode === "dungeon";
+  $("#tanks").disabled = d; $("#healers").disabled = d;
+  $("#raidLbl").hidden = d;
+  if (d) { state.raid = ""; $("#raid").value = ""; }
+}
+
 // ---- Shareable links: settings and edits in the address (nothing is stored) -------------------------------------
 function syncHash() {
   if (!state.guild) return;
-  const p = [`g=${encodeURIComponent(state.guild)}`, `s=${state.size}`, `lvl=${state.minLevel}`];
+  const p = [`g=${encodeURIComponent(state.guild)}`, `s=${state.mode === "dungeon" ? "d" : state.size}`, `lvl=${state.minLevel}`];
   if (state.raid) p.push(`r=${state.raid}`);
   const d = DEFAULT_TARGETS[state.size];
-  if (state.targets.tank !== d.tank) p.push(`tk=${state.targets.tank}`);
-  if (state.targets.healer !== d.healer) p.push(`hl=${state.targets.healer}`);
+  if (d && state.mode === "raid" && state.targets.tank !== d.tank) p.push(`tk=${state.targets.tank}`);
+  if (d && state.mode === "raid" && state.targets.healer !== d.healer) p.push(`hl=${state.targets.healer}`);
   if (state.ranksOut.size) p.push(`xr=${[...state.ranksOut].join(".")}`);
   if (!state.needGear) p.push("ng=0");
   const roles = state.members.filter(m => m.role !== m.autoRole).map(m => `${m.slug}~${m.role}`);
@@ -426,6 +468,42 @@ function applyPending() {
   for (const slug of p.out) { const m = bySlug(slug); if (m) m.coming = false; }
 }
 
+// ---- Coverage: raid buffs, party buffs, debuffs, dispels, utility -------------------------------------------------
+const STATUS = {
+  covered: ["✓", "Covered"], conditional: ["?", "Conditional"], unknown: ["?", "Unknown for Forever"], missing: ["✗", "Missing"],
+};
+function renderCoverage(inRaid) {
+  const groupOf = slug => state.groups.findIndex(g => g.includes(slug)) + 1;
+  const focus = new Set(RAIDS[state.raid]?.focus || []);
+  const names = list => { const n = [...new Set(list.map(({ m }) => m.name.split(" ")[0]))]; return n.slice(0, 4).join(", ") + (n.length > 4 ? ` +${n.length - 4}` : ""); };
+  const warlocks = inRaid.filter(m => m.classId === 9).length;
+  const html = Object.entries(KIND_LABEL).map(([kind, label]) => {
+    const items = EFFECTS.filter(e => e.kind === kind).map(e => {
+      const cov = coverage(e, inRaid);
+      const [icon, word] = STATUS[cov.status];
+      let detail = cov.yes.length ? names(cov.yes) : cov.cond.length ? reason(e, cov.cond) : cov.unk.length ? reason(e, cov.unk) : "nobody in this raid";
+      if (kind === "party" && cov.yes.length) detail = `in group ${[...new Set(cov.yes.map(({ m }) => groupOf(m.slug)))].filter(Boolean).sort((x, y) => x - y).join(", ")}: ${names(cov.yes)}`;
+      if (e.curse && cov.status === "covered") detail += ` · ${warlocks} warlock${warlocks === 1 ? "" : "s"} for 3 curses (one curse each)`;
+      return `<li class="st-${cov.status}" title="${esc(word)}"><span class="st">${icon}</span><span><b>${esc(e.name)}</b>${focus.has(e.id) ? ` <span class="focus">needed for ${esc(RAIDS[state.raid].name)}</span>` : ""}
+        <small>${esc(detail)}${e.note ? ` · ${esc(e.note)}` : ""}</small></span></li>`;
+    }).join("");
+    return `<div class="cov"><h3 class="sub">${label}</h3><ul>${items}</ul></div>`;
+  }).join("");
+  $("#coverage").innerHTML = html;
+  $("#mechVersion").textContent = MECHANICS_VERSION;
+}
+
+function pushHistory() {
+  state.history.push(JSON.stringify({ groups: state.groups, bench: state.bench, caps: state.caps }));
+  if (state.history.length > 30) state.history.shift();
+}
+function undo() {
+  const last = state.history.pop();
+  if (!last) return;
+  Object.assign(state, JSON.parse(last), { picked: null });
+  render();
+}
+
 // ---- Raid prep (resistances and consumables) -----------------------------------------------------------------
 function renderPrep(inRaid) {
   const r = RAIDS[state.raid] || RAIDS[""];
@@ -452,7 +530,9 @@ function exportText() {
   const inRaid = state.groups.flat().map(bySlug);
   const n = r => inRaid.filter(m => (r === "dps" ? DPS.has(m.role) : m.role === r)).length;
   return [
-    `**${state.guild}: ${state.size}-person raid** (${n("tank")} tanks, ${n("healer")} healers, ${n("dps")} damage)`,
+    state.mode === "dungeon"
+      ? `**${state.guild}: ${state.groups.length} dungeon group${state.groups.length === 1 ? "" : "s"}** (${state.size} players)`
+      : `**${state.guild}: ${state.size}-person raid** (${n("tank")} tanks, ${n("healer")} healers, ${n("dps")} damage)`,
     ...state.groups.map((g, i) => `Group ${i + 1}: ${g.map(line).join(", ")}`),
     state.bench.length ? `Bench: ${state.bench.map(line).join(", ")}` : "",
   ].filter(Boolean).join("\n");
@@ -470,6 +550,7 @@ function onChipClick(e) {
   if (!b) return;
   if (b.classList.contains("empty")) {
     if (!state.picked) return;
+    pushHistory();
     const [list, j] = where(state.picked);
     list.splice(j, 1);
     state.groups[+b.dataset.group].push(state.picked);
@@ -478,6 +559,7 @@ function onChipClick(e) {
   const slug = b.dataset.slug;
   if (!state.picked) { state.picked = slug; render(); return; }
   if (state.picked === slug) { state.picked = null; render(); return; }
+  pushHistory();
   const [la, ia] = where(state.picked), [lb, ib] = where(slug);
   [la[ia], lb[ib]] = [lb[ib], la[ia]];
   state.picked = null; render();
@@ -493,15 +575,20 @@ function bind() {
     state.raid = $("#raid").value;
     const r = RAIDS[state.raid];
     if (r?.size) {
+      state.mode = "raid"; setModeUI();
       state.size = r.size; state.targets = { ...DEFAULT_TARGETS[r.size] };
       $("#size").value = state.size; $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
     }
     if (state.members.length) { recommend(); syncHash(); }
   };
   $("#size").onchange = () => {
-    state.size = +$("#size").value;
-    state.targets = { ...DEFAULT_TARGETS[state.size] };
-    $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
+    if ($("#size").value === "dungeon") { state.mode = "dungeon"; setModeUI(); }
+    else {
+      state.mode = "raid"; setModeUI();
+      state.size = +$("#size").value;
+      state.targets = { ...DEFAULT_TARGETS[state.size] };
+      $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
+    }
     if (state.members.length) { recommend(); syncHash(); }
   };
   const num = (el, key) => { el.onchange = () => { state.targets[key] = Math.max(0, Math.min(state.size, el.value | 0)); el.value = state.targets[key]; if (state.members.length) recommend(); }; };
@@ -512,6 +599,9 @@ function bind() {
     if (state.guild) { syncHash(); readPending(new URLSearchParams(location.hash.slice(1))); loadGuild(state.guild); }
   };
   $("#rebuild").onclick = () => recommend();
+  $("#undo").onclick = undo;
+  $("#allIn").onclick = () => { for (const m of state.members) m.coming = true; recommend(); };
+  $("#allOut").onclick = () => { for (const m of state.members) m.coming = false; recommend(); };
   $("#groups").onclick = onChipClick;
   $("#bench").onclick = onChipClick;
   $("#ranks").onchange = e => {
@@ -544,6 +634,7 @@ function init() {
   bind();
   const h = new URLSearchParams(location.hash.slice(1));
   if (DEFAULT_TARGETS[h.get("s")]) state.size = +h.get("s");
+  if (h.get("s") === "d") state.mode = "dungeon";
   if (+h.get("lvl")) state.minLevel = Math.max(1, Math.min(60, +h.get("lvl")));
   readPending(h);
   $("#needGear").checked = state.needGear;
@@ -551,7 +642,8 @@ function init() {
   $("#raid").innerHTML = Object.entries(RAIDS).map(([k, r]) => `<option value="${k}">${esc(r.name)}${r.size ? ` (${r.size})` : ""}</option>`).join("");
   if (RAIDS[h.get("r")]?.size) { state.raid = h.get("r"); state.size = RAIDS[state.raid].size; state.targets = { ...DEFAULT_TARGETS[state.size] }; }
   $("#raid").value = state.raid;
-  $("#size").value = state.size; $("#minLevel").value = state.minLevel;
+  $("#size").value = state.mode === "dungeon" ? "dungeon" : state.size; $("#minLevel").value = state.minLevel;
+  setModeUI();
   $("#tanks").value = state.targets.tank; $("#healers").value = state.targets.healer;
   if (h.get("g")) { $("#guild").value = h.get("g"); loadGuild(h.get("g")); }
 }

@@ -61,7 +61,7 @@ export const RAIDS = {
       { type: "Fire", who: "Everyone, most of all the main tank", why: "Onyxia's fight is the same three phases as Classic, with lots of fire: Flame Breath on the tank, Fireballs on random players, and Deep Breath across the room in phase 2." },
     ],
     extra: { all: [C.gfpp, C.fpp] },
-    utility: [["Tremor Totem for the phase 3 fear (Bellowing Roar)", m => m.classId === 7]],
+    focus: ["fear"],   // Bellowing Roar in phase 3 fears the raid
     notes: "Attunement: the Drakefire Amulet quest chain, nearly the same as Classic.",
   },
 };

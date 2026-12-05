@@ -5,7 +5,7 @@
 // Settings → Variables and Secrets: add two Secrets, BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET.
 //
 //   GET /guild?name=Out of Network Healers  -> { guild, faction, members: [{ slug, name, level, classId, raceId, rank }] }
-//   GET /character?name=saphappy-papi        -> { slug, level, classId, spec, trees: [{ name, points }], gear: { epic, rare, uncommon, slots } }
+//   GET /character?name=saphappy-papi        -> { slug, level, classId, spec, trees: [{ name, points }], talents: [names], gear: { epic, rare, uncommon, slots } }
 // Answers are cached for 30 minutes.
 
 const ALLOWED_ORIGINS = ["https://tokenclanker.github.io", "http://localhost:5178"];
@@ -81,6 +81,9 @@ async function character(env, name) {
     points: (s.talents || []).reduce((a, t) => a + (t.talent_rank || 0), 0),
   }));
   const top = [...trees].sort((a, b) => b.points - a.points)[0];
+  // Every talent with at least one point, by name: abilities like Trueshot Aura or Leader of the Pack are talents.
+  const talents = [...new Set((group?.specializations || []).flatMap(s => (s.talents || [])
+    .filter(t => (t.talent_rank || 0) > 0).map(t => t.talent?.name || t.spell_tooltip?.spell?.name).filter(Boolean)))];
   // Gear: how many equipped pieces of each quality (Forever's Armory has no item level).
   const q = {};
   let slots = 0;
@@ -97,6 +100,7 @@ async function character(env, name) {
       classId: profile.character_class?.id,
       spec: top && top.points > 0 ? top.name : null,
       trees,
+      talents: specs ? talents : null,
       gear: gear ? { epic: q.EPIC || 0, rare: q.RARE || 0, uncommon: q.UNCOMMON || 0, slots } : null,
     },
   };
