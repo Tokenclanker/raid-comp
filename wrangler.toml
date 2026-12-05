@@ -1,0 +1,6 @@
+# Cloudflare Worker config for the relay (Workers Builds deploys relay-worker.js from this repo on every push).
+# The Battle.net secrets live only in Cloudflare (Settings → Variables and Secrets); deploys keep them.
+name = "wow-forever-relay"
+main = "relay-worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
