@@ -1,5 +1,5 @@
 // Raid prep: which raid, what resistance it calls for, and the consumables to bring per role.
-// Only items that exist in WoW Forever (Forever renamed or replaced some Classic ones: there is no craftable
+// Only items that exist in WoW Forever (Forever renamed or replaced some older ones: there is no craftable
 // Major Healing Potion, but there is a Major Discolored Healing Potion: a big instant heal you partly lose again).
 // No prices: the page is meant for any guild, on any ruleset.
 // Effects checked against Wowhead Forever tooltips (2026-12-14): Forever changed some foods, e.g. Nightfin Soup and
@@ -60,10 +60,10 @@ export const RAIDS = {
   ony: {
     name: "Onyxia's Lair", size: 40,
     resist: [
-      { type: "Fire", who: "Everyone, most of all the main tank", why: "Onyxia's fight is the same three phases as Classic, with lots of fire: Flame Breath on the tank, Fireballs on random players, and Deep Breath across the room in phase 2." },
+      { type: "Fire", who: "Everyone, most of all the main tank", why: "Onyxia's fight has three phases with lots of fire: Flame Breath on the tank, Fireballs on random players, and Deep Breath across the room in phase 2." },
     ],
     extra: { all: [C.gfpp, C.fpp] },
     focus: ["fear"],   // Bellowing Roar in phase 3 fears the raid
-    notes: "Attunement: the Drakefire Amulet quest chain, nearly the same as Classic.",
+    notes: "Attunement: the Drakefire Amulet quest chain.",
   },
 };
