@@ -4,7 +4,7 @@
 // in this page until you copy it out. Recommends a 40 or 20 person raid with your tank / healer counts, picking
 // damage dealers so as few people as possible want the same gear and tier set.
 
-import { RAIDS, BY_ROLE } from "./raids.js";
+import { RAIDS, BY_ROLE, BOP } from "./raids.js";
 import { EFFECTS, KIND_LABEL, MECHANICS_VERSION, coverage, provides, reason } from "./mechanics.js";
 
 const RELAY = "https://wow-forever-relay.justin-kelley.workers.dev";
@@ -544,7 +544,7 @@ function renderPrep(inRaid) {
   const r = RAIDS[state.raid] || RAIDS[""];
   const box = $("#prep");
   const count = role => inRaid.filter(m => m.role === role).length;
-  const price = id => { if (!prices) return ""; const c = unitPrice(id); return c == null ? `<span class="price muted">not listed</span>` : `<span class="price">${goldText(c)}</span>`; };
+  const price = id => { if (BOP.has(id)) return `<span class="price muted">bind on pickup</span>`; if (!prices) return ""; const c = unitPrice(id); return c == null ? `<span class="price muted">not listed</span>` : `<span class="price">${goldText(c)}</span>`; };
   const list = items => items.map(([id, name, note]) =>
     `<li><a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name)}</a>${price(id)} <small class="muted">${esc(note)}</small></li>`).join("");
   const head = state.raid ? esc(r.name) : "Any raid";

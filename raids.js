@@ -18,8 +18,8 @@ const C = {
   stoneshield: [13455, "Greater Stoneshield Potion", "+2000 armor for 2 minutes"],
   rage: [13442, "Mighty Rage Potion", "warriors: rage and strength"],
   mongoose: [13452, "Elixir of the Mongoose", "agility and 2% crit"],
-  jujuPower: [12451, "Juju Power", "+30 strength"],
-  jujuMight: [12460, "Juju Might", "+40 attack power"],
+  jujuPower: [12451, "Juju Power", "+30 strength (Winterspring quest reward)"],
+  jujuMight: [12460, "Juju Might", "+40 attack power (Winterspring quest reward)"],
   dumplings: [20452, "Smoked Desert Dumplings", "strength food"],
   squid: [13928, "Grilled Squid", "crit food (+1% crit)"],
   frenzy: [250943, "Major Frenzy Potion", "+80 attack power for 30 seconds"],
@@ -41,6 +41,9 @@ const C = {
   manaOil: [20748, "Brilliant Mana Oil", "mana every 5 seconds and +30 healing"],
   rejuv: [18253, "Major Rejuvenation Potion", "health and mana"],
 };
+
+// Bind on pickup (Wowhead Forever tooltips): never on the auction house, so the page shows that instead of a price.
+export const BOP = new Set([12451, 12460]); // Juju Power, Juju Might (Winterspring quest rewards)
 
 // Consumables per role, for any raid, most important first. Effects from Wowhead Forever's tooltips and its
 // "Consumables and Elixir Stacking" guide (2026-12-14): one flask, one food, one drink, and only one elixir per stat
