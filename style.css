@@ -130,6 +130,9 @@ td select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
 .cons li small { display: block; font-size: 12px; }
 .cons a { color: var(--text); font-weight: 600; text-decoration: none; }
 .cons a:hover { color: var(--accent); }
+.cons .price { float: right; font-variant-numeric: tabular-nums; font-weight: 600; margin-left: 8px; }
+.cons .price.muted { font-weight: 400; font-size: 12px; }
+p.small { font-size: 12px; margin-top: -4px; }
 .small { font-size: 13px; margin-top: 14px; }
 @media (max-width: 520px) { .controls select.wide { width: 100%; } .controls label:first-child { width: 100%; } }
 

@@ -1,6 +1,6 @@
 // Raid prep: which raid, what resistance it calls for, and the consumables to bring per role.
 // Only items that exist in WoW Forever, each checked against its Wowhead Forever tooltip.
-// No prices: the page is meant for any guild, on any ruleset.
+// Prices are added by app.js from Tokenclanker/wow-forever-favor's NA Normal (PvE) price data.
 
 // [item id, name, note]
 const C = {

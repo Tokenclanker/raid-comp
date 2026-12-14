@@ -506,15 +506,49 @@ function undo() {
   render();
 }
 
+// ---- Consumable prices: Tokenclanker/wow-forever-favor's price bot, NA Normal (PvE) auction houses, about hourly ------
+const PRICES_URL = "https://tokenclanker.github.io/wow-forever-favor/data/prices.json";
+let prices = null, pricesState = "";            // "" | "loading" | "failed"
+function loadPrices() {
+  if (prices || pricesState) return;
+  pricesState = "loading";
+  fetch(PRICES_URL).then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then(p => { prices = p; pricesState = ""; render(); })
+    .catch(() => { pricesState = "failed"; render(); });
+}
+const priceFaction = () => (/alliance/i.test(state.faction) ? "alliance" : "horde");
+// Average of the 5 cheapest units listed (one lowball listing doesn't set the price), in copper; null when none listed.
+function unitPrice(id) {
+  const book = prices?.factions?.[priceFaction()]?.items?.[id];
+  if (!book?.length) return null;
+  let got = 0, total = 0;
+  for (const [p, q] of book) { const t = Math.min(q, 5 - got); total += t * p; got += t; if (got >= 5) break; }
+  return Math.round(total / got);
+}
+function goldText(c) {
+  const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cp = c % 100;
+  return g ? `${g}g${s ? ` ${s}s` : ""}` : s ? `${s}s${cp ? ` ${cp}c` : ""}` : `${cp}c`;
+}
+function priceNote() {
+  if (pricesState === "failed") return `<p class="muted small">Prices couldn't be loaded right now.</p>`;
+  if (!prices) return `<p class="muted small">Loading auction house prices…</p>`;
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(prices.updated)) / 60000));
+  const ago = mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+  const side = priceFaction() === "alliance" ? "Alliance" : "Horde";
+  return `<p class="muted small">Prices: NA Normal (PvE) ${side} auction house, average of the 5 cheapest listed, updated ${ago}.</p>`;
+}
+
 // ---- Raid prep (resistances and consumables) -----------------------------------------------------------------
 function renderPrep(inRaid) {
+  loadPrices();
   const r = RAIDS[state.raid] || RAIDS[""];
   const box = $("#prep");
   const count = role => inRaid.filter(m => m.role === role).length;
+  const price = id => { if (!prices) return ""; const c = unitPrice(id); return c == null ? `<span class="price muted">not listed</span>` : `<span class="price">${goldText(c)}</span>`; };
   const list = items => items.map(([id, name, note]) =>
-    `<li><a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name)}</a> <small class="muted">${esc(note)}</small></li>`).join("");
+    `<li><a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name)}</a>${price(id)} <small class="muted">${esc(note)}</small></li>`).join("");
   const head = state.raid ? esc(r.name) : "Any raid";
-  let html = `<h2>Prepare for ${head}</h2>`;
+  let html = `<h2>Prepare for ${head}</h2>${priceNote()}`;
   if (r.notes) html += `<p class="muted">${esc(r.notes)}</p>`;
   if (r.unknown) html += `<p class="note">${esc(r.unknown)}</p>`;
   if (r.resist?.length) html += `<h3 class="sub">Resistance</h3><ul class="resist">${r.resist.map(x =>
