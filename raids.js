@@ -28,9 +28,9 @@ const C = {
   supreme: [13512, "Flask of Supreme Power", "+150 spell damage, lasts through death"],
   arcane: [13454, "Greater Arcane Elixir", "spell damage"],
   shadow: [9264, "Elixir of Shadow Power", "warlocks and shadow priests (stacks with Greater Arcane)"],
-  frost: [17708, "Elixir of Frost Power", "frost mages (stacks with Greater Arcane)"],
+  frost: [17708, "Elixir of Frost Power", "frost mages (stacks with Greater Arcane; an alchemist makes it for you)"],
   nature: [250343, "Elixir of Nature Power", "balance druids and elemental shamans (stacks with Greater Arcane)"],
-  wizardOil: [20749, "Brilliant Wizard Oil", "+36 spell damage and healing, +1% spell crit"],
+  wizardOil: [20749, "Brilliant Wizard Oil", "+36 spell damage and healing, +1% spell crit (an enchanter makes it for you)"],
   lobster: [13933, "Lobster Stew", "+28 spell damage food"],
   spellblast: [250937, "Major Spellblasting Potion", "+47 spell damage for 30 seconds"],
   mana: [13444, "Major Mana Potion", "mana back mid-fight"],
@@ -38,12 +38,14 @@ const C = {
   cleric: [250333, "Greater Cleric's Elixir", "+40 healing"],
   mageblood: [250341, "Greater Mageblood Elixir", "mana regeneration"],
   sagesTea: [249870, "Sage's Tea", "+44 healing food"],
-  manaOil: [20748, "Brilliant Mana Oil", "mana every 5 seconds and +30 healing"],
+  manaOil: [20748, "Brilliant Mana Oil", "mana every 5 seconds and +30 healing (an enchanter makes it for you)"],
   rejuv: [18253, "Major Rejuvenation Potion", "health and mana"],
 };
 
-// Bind on pickup (Wowhead Forever tooltips): never on the auction house, so the page shows that instead of a price.
-export const BOP = new Set([12451, 12460]); // Juju Power, Juju Might (Winterspring quest rewards)
+// Bind on pickup: never on the auction house, so the page shows that instead of a price. Juju (Wowhead Forever
+// tooltips); the Brilliant oils and Elixir of Frost Power (in game, per the guild: Wowhead's Forever pages show no
+// binding line, but none was listed or sold on any NA house in a week while plain Wizard Oil sold thousands).
+export const BOP = new Set([12451, 12460, 20748, 20749, 17708]);
 
 // Consumables per role, for any raid, most important first. Effects from Wowhead Forever's tooltips and its
 // "Consumables and Elixir Stacking" guide (2026-12-14): one flask, one food, one drink, and only one elixir per stat
