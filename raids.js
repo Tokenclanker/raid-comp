@@ -2,14 +2,16 @@
 // Only items that exist in WoW Forever (Forever renamed or replaced some Classic ones: there is no craftable
 // Major Healing Potion, but there is a Major Discolored Healing Potion: a big instant heal you partly lose again).
 // No prices: the page is meant for any guild, on any ruleset.
+// Effects checked against Wowhead Forever tooltips (2026-12-14): Forever changed some foods, e.g. Nightfin Soup and
+// Sagefish Delight now give spell damage (not mana regeneration) and Grilled Squid gives crit (not agility).
 
 // [item id, name, note]
 const C = {
-  gfpp: [13457, "Greater Fire Protection Potion", "absorbs fire damage for an hour"],
+  gfpp: [13457, "Greater Fire Protection Potion", "absorbs fire damage for 2 minutes"],
   fpp: [6049, "Fire Protection Potion", "cheaper, absorbs less"],
   heal: [241650, "Major Discolored Healing Potion", "emergency burst heal; you take most of it back over time"],
   bandage: [14530, "Heavy Runecloth Bandage", "between pulls"],
-  lip: [3387, "Limited Invulnerability Potion", "drop threat from physical hits"],
+  lip: [3387, "Limited Invulnerability Potion", "immune to physical attacks for 6 seconds"],
   gfort: [250335, "Elixir of Greater Fortitude", "health"],
   gdef: [13445, "Elixir of Greater Defense", "armor"],
   stoneshield: [13455, "Greater Stoneshield Potion", "big armor boost"],
@@ -21,18 +23,18 @@ const C = {
   stone: [12404, "Dense Sharpening Stone", "bladed weapons"],
   weight: [12643, "Dense Weightstone", "blunt weapons"],
   dumplings: [20452, "Smoked Desert Dumplings", "strength food"],
-  squid: [13928, "Grilled Squid", "agility food"],
+  squid: [13928, "Grilled Squid", "crit food (+1% crit)"],
   arcane: [13454, "Greater Arcane Elixir", "spell damage"],
   shadow: [9264, "Elixir of Shadow Power", "warlocks and shadow priests"],
   frost: [17708, "Elixir of Frost Power", "frost mages"],
   supreme: [13512, "Flask of Supreme Power", "spell damage, lasts through death"],
-  wizardOil: [20750, "Wizard Oil", "spell damage on your weapon"],
+  wizardOil: [20750, "Wizard Oil", "spell damage and healing on your weapon"],
   tuber: [18254, "Runn Tum Tuber Surprise", "intellect food"],
   mana: [13444, "Major Mana Potion", "mana back mid-fight"],
   mageblood: [250341, "Greater Mageblood Elixir", "mana regeneration"],
   sages: [13447, "Elixir of the Sages", "intellect and spirit"],
   wisdom: [13511, "Flask of Distilled Wisdom", "big mana pool, lasts through death"],
-  nightfin: [13931, "Nightfin Soup", "mana regeneration food"],
+  nightfin: [13931, "Nightfin Soup", "spell damage food (damage only, no healing)"],
   rejuv: [18253, "Major Rejuvenation Potion", "health and mana"],
 };
 
@@ -41,8 +43,8 @@ export const BY_ROLE = {
   tank: [C.gfort, C.gdef, C.stoneshield, C.heal, C.titans, C.rage, C.lip],
   melee: [C.mongoose, C.brute, C.gagi, C.stone, C.weight, C.dumplings, C.heal, C.rage],
   ranged: [C.mongoose, C.gagi, C.squid, C.heal, C.bandage],
-  caster: [C.arcane, C.shadow, C.frost, C.supreme, C.wizardOil, C.tuber, C.mana],
-  healer: [C.mana, C.mageblood, C.sages, C.wisdom, C.nightfin, C.rejuv],
+  caster: [C.arcane, C.shadow, C.frost, C.supreme, C.wizardOil, C.nightfin, C.tuber, C.mana],
+  healer: [C.mana, C.mageblood, C.sages, C.wisdom, C.wizardOil, C.tuber, C.rejuv],
 };
 
 export const RAIDS = {
