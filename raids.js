@@ -1,50 +1,57 @@
 // Raid prep: which raid, what resistance it calls for, and the consumables to bring per role.
-// Only items that exist in WoW Forever (Forever renamed or replaced some older ones: there is no craftable
-// Major Healing Potion, but there is a Major Discolored Healing Potion: a big instant heal you partly lose again).
+// Only items that exist in WoW Forever, each checked against its Wowhead Forever tooltip.
 // No prices: the page is meant for any guild, on any ruleset.
-// Effects checked against Wowhead Forever tooltips (2026-12-14): Forever changed some foods, e.g. Nightfin Soup and
-// Sagefish Delight now give spell damage (not mana regeneration) and Grilled Squid gives crit (not agility).
 
 // [item id, name, note]
 const C = {
   gfpp: [13457, "Greater Fire Protection Potion", "absorbs fire damage for 2 minutes"],
   fpp: [6049, "Fire Protection Potion", "cheaper, absorbs less"],
-  heal: [241650, "Major Discolored Healing Potion", "emergency burst heal; you take most of it back over time"],
+  heal: [13446, "Major Healing Potion", "emergency heal"],
   bandage: [14530, "Heavy Runecloth Bandage", "between pulls"],
   lip: [3387, "Limited Invulnerability Potion", "immune to physical attacks for 6 seconds"],
+  titans: [13510, "Flask of the Titans", "+1200 health, lasts through death"],
   gfort: [250335, "Elixir of Greater Fortitude", "health"],
-  gdef: [13445, "Elixir of Greater Defense", "armor"],
-  stoneshield: [13455, "Greater Stoneshield Potion", "big armor boost"],
-  titans: [13510, "Flask of the Titans", "health, lasts through death"],
+  gdef: [13445, "Elixir of Greater Defense", "+450 armor"],
+  linguine: [250081, "Clam Linguine", "stamina food"],
+  rum: [21151, "Rumsey Rum Black Label", "+15 stamina (drink, stacks with food)"],
+  chili: [12217, "Dragonbreath Chili", "fire breath on melee hits, stacks with food"],
+  stoneshield: [13455, "Greater Stoneshield Potion", "+2000 armor for 2 minutes"],
   rage: [13442, "Mighty Rage Potion", "warriors: rage and strength"],
-  mongoose: [13452, "Elixir of the Mongoose", "agility and crit"],
-  brute: [13453, "Elixir of Brute Force", "strength and stamina"],
-  gagi: [9187, "Elixir of Greater Agility", "cheaper agility"],
-  stone: [12404, "Dense Sharpening Stone", "bladed weapons"],
-  weight: [12643, "Dense Weightstone", "blunt weapons"],
+  mongoose: [13452, "Elixir of the Mongoose", "agility and 2% crit"],
+  jujuPower: [12451, "Juju Power", "+30 strength"],
+  jujuMight: [12460, "Juju Might", "+40 attack power"],
   dumplings: [20452, "Smoked Desert Dumplings", "strength food"],
   squid: [13928, "Grilled Squid", "crit food (+1% crit)"],
+  frenzy: [250943, "Major Frenzy Potion", "+80 attack power for 30 seconds"],
+  stone: [12404, "Dense Sharpening Stone", "bladed weapons"],
+  weight: [12643, "Dense Weightstone", "blunt weapons"],
+  supreme: [13512, "Flask of Supreme Power", "+150 spell damage, lasts through death"],
   arcane: [13454, "Greater Arcane Elixir", "spell damage"],
-  shadow: [9264, "Elixir of Shadow Power", "warlocks and shadow priests"],
-  frost: [17708, "Elixir of Frost Power", "frost mages"],
-  supreme: [13512, "Flask of Supreme Power", "spell damage, lasts through death"],
-  wizardOil: [20750, "Wizard Oil", "spell damage and healing on your weapon"],
-  tuber: [18254, "Runn Tum Tuber Surprise", "intellect food"],
+  shadow: [9264, "Elixir of Shadow Power", "warlocks and shadow priests (stacks with Greater Arcane)"],
+  frost: [17708, "Elixir of Frost Power", "frost mages (stacks with Greater Arcane)"],
+  nature: [250343, "Elixir of Nature Power", "balance druids and elemental shamans (stacks with Greater Arcane)"],
+  wizardOil: [20749, "Brilliant Wizard Oil", "+36 spell damage and healing, +1% spell crit"],
+  lobster: [13933, "Lobster Stew", "+28 spell damage food"],
+  spellblast: [250937, "Major Spellblasting Potion", "+47 spell damage for 30 seconds"],
   mana: [13444, "Major Mana Potion", "mana back mid-fight"],
+  wisdom: [13511, "Flask of Distilled Wisdom", "+2000 mana, lasts through death"],
+  cleric: [250333, "Greater Cleric's Elixir", "+40 healing"],
   mageblood: [250341, "Greater Mageblood Elixir", "mana regeneration"],
-  sages: [13447, "Elixir of the Sages", "intellect and spirit"],
-  wisdom: [13511, "Flask of Distilled Wisdom", "big mana pool, lasts through death"],
-  nightfin: [13931, "Nightfin Soup", "spell damage food (damage only, no healing)"],
+  sagesTea: [249870, "Sage's Tea", "+44 healing food"],
+  manaOil: [20748, "Brilliant Mana Oil", "mana every 5 seconds and +30 healing"],
   rejuv: [18253, "Major Rejuvenation Potion", "health and mana"],
 };
 
-// Consumables per role, for any raid.
+// Consumables per role, for any raid, most important first. Effects from Wowhead Forever's tooltips and its
+// "Consumables and Elixir Stacking" guide (2026-12-14): one flask, one food, one drink, and only one elixir per stat
+// (two crit elixirs don't stack; school damage elixirs do stack with Greater Arcane). Intellect elixirs are left out:
+// they don't stack with Arcane Intellect.
 export const BY_ROLE = {
-  tank: [C.gfort, C.gdef, C.stoneshield, C.heal, C.titans, C.rage, C.lip],
-  melee: [C.mongoose, C.brute, C.gagi, C.stone, C.weight, C.dumplings, C.heal, C.rage],
-  ranged: [C.mongoose, C.gagi, C.squid, C.heal, C.bandage],
-  caster: [C.arcane, C.shadow, C.frost, C.supreme, C.wizardOil, C.nightfin, C.tuber, C.mana],
-  healer: [C.mana, C.mageblood, C.sages, C.wisdom, C.wizardOil, C.tuber, C.rejuv],
+  tank: [C.titans, C.gfort, C.gdef, C.linguine, C.rum, C.chili, C.stoneshield, C.heal, C.rage, C.lip],
+  melee: [C.titans, C.mongoose, C.jujuPower, C.jujuMight, C.dumplings, C.frenzy, C.rage, C.stone, C.weight, C.heal],
+  ranged: [C.mongoose, C.jujuMight, C.squid, C.frenzy, C.heal, C.bandage],
+  caster: [C.supreme, C.arcane, C.shadow, C.frost, C.nature, C.wizardOil, C.lobster, C.spellblast, C.mana],
+  healer: [C.wisdom, C.cleric, C.mageblood, C.sagesTea, C.manaOil, C.mana, C.rejuv],
 };
 
 export const RAIDS = {
